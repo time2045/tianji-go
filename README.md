@@ -34,13 +34,24 @@ go run ./cmd/server
 - 前台地址：`http://localhost:1901`
 - 管理后台：`http://localhost:1901/admin`
 
-## Docker / ClawCloud Run 部署
+## Zeabur 一键部署（推荐，免信用卡）
 
-项目内置多阶段 [Dockerfile](./Dockerfile) 与 GitHub Actions 自动构建工作流，推送代码至 `main` 分支即可自动构建并发布镜像至 `ghcr.io/time2045/tianji-go:latest`。
+项目内置多阶段 [Dockerfile](./Dockerfile)，可直接通过 [Zeabur](https://zeabur.com) 一键部署：
 
-在 ClawCloud Run 部署时：
-- 端口填写 `1901` 并开启 Public Access
-- 挂载持久化卷到 `/app/data`（保存 SQLite 数据库）
-- 在环境变量中配置 `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`、`ADMIN_PASSWORD`
+1. 使用 GitHub 账号登录 [zeabur.com](https://zeabur.com)，新建一个 **Project**（建议选择亚洲区域节点）。
+2. 点击 **Add Service → Git**，选择本仓库 **`time2045/tianji-go`**，Zeabur 会自动识别根目录的 `Dockerfile` 并开始构建。
+3. 在服务的 **Variables（环境变量）** 页面添加以下配置：
+   ```env
+   PORT=1901
+   DB_PATH=/app/data/fortune.db
+   LLM_BASE_URL=https://api.deepseek.com/v1
+   LLM_API_KEY=你的API密钥
+   LLM_MODEL=deepseek-chat
+   ADMIN_PASSWORD=设置你的后台管理密码
+   ```
+4. 在服务的 **Networking（网络）** 页面点击 **Generate Domain**，端口选择 `1901`，即可获得免费的 HTTPS 公网域名。
+   - 前台地址：`https://你的域名`
+   - 管理后台：`https://你的域名/admin`
+5. *(可选，持久化 SQLite 记录)*：如需在重启后保留 SQLite 数据库，可在 **Volumes / Storage** 中挂载持久化卷至 `/app/data`。
 
 > 免责声明：所有命理与易学推演基于中国传统文化，仅供自我探索与文化娱乐交流参考。
