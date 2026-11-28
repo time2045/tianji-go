@@ -34,13 +34,15 @@ go run ./cmd/server
 - 前台地址：`http://localhost:1901`
 - 管理后台：`http://localhost:1901/admin`
 
-## Zeabur 一键部署（推荐，免信用卡）
+## 免费部署方案
 
-项目内置多阶段 [Dockerfile](./Dockerfile)，可直接通过 [Zeabur](https://zeabur.com) 一键部署：
+### 方案一：Render 云端免费部署（免信用卡，自动 HTTPS）
 
-1. 使用 GitHub 账号登录 [zeabur.com](https://zeabur.com)，新建一个 **Project**（建议选择亚洲区域节点）。
-2. 点击 **Add Service → Git**，选择本仓库 **`time2045/tianji-go`**，Zeabur 会自动识别根目录的 `Dockerfile` 并开始构建。
-3. 在服务的 **Variables（环境变量）** 页面添加以下配置：
+项目内置多阶段 [Dockerfile](./Dockerfile)，可直接通过老牌云平台 [Render](https://render.com) 免费部署（每月 750 小时、512MB 内存）：
+
+1. 使用 GitHub 登录 [render.com](https://render.com)，点击 **New + → Web Service**。
+2. 选择本仓库 **`time2045/tianji-go`**，**Language / Runtime** 选择 **Docker**，**Instance Type** 选择 **Free**。
+3. 在 **Environment Variables** 中添加以下环境变量：
    ```env
    PORT=1901
    DB_PATH=/app/data/fortune.db
@@ -49,9 +51,16 @@ go run ./cmd/server
    LLM_MODEL=deepseek-chat
    ADMIN_PASSWORD=设置你的后台管理密码
    ```
-4. 在服务的 **Networking（网络）** 页面点击 **Generate Domain**，端口选择 `1901`，即可获得免费的 HTTPS 公网域名。
-   - 前台地址：`https://你的域名`
-   - 管理后台：`https://你的域名/admin`
-5. *(可选，持久化 SQLite 记录)*：如需在重启后保留 SQLite 数据库，可在 **Volumes / Storage** 中挂载持久化卷至 `/app/data`。
+4. 点击 **Deploy Web Service**，构建完成后即可通过分配的 `https://xxx.onrender.com` 访问前台与 `/admin` 后台。
+
+> 说明：Render 免费实例闲置 15 分钟会自动休眠（首次唤醒约 30–60 秒），且免费版重启后本地容器磁盘会重置。
+
+### 方案二：Cloudflare Tunnel 本机免费穿透（不休眠、SQLite 永不丢失）
+
+如果你希望 0 休眠、SQLite 记录永久保存在本机硬盘，只需在本机启动服务（默认监听 `1901` 端口）后，使用 Cloudflare 官方免费的 `cloudflared` 一行命令即可获得公网 HTTPS 临时/固定域名：
+
+```bash
+cloudflared tunnel --url http://localhost:1901
+```
 
 > 免责声明：所有命理与易学推演基于中国传统文化，仅供自我探索与文化娱乐交流参考。
