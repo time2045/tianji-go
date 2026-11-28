@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#07080c" />
+  <title>观星阁 · 五行算命大师 | 精准八字精批与缘分合盘</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <!-- 背景动态星河 + 双层十二地支旋转罗盘 -->
+  <div class="bg-ambient" aria-hidden="true">
+    <canvas id="starfield" class="starfield"></canvas>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <svg class="astrolabe astrolabe-outer" viewBox="0 0 600 600" fill="none">
+      <circle cx="300" cy="300" r="286" stroke="url(#goldGrad)" stroke-width="0.9" stroke-dasharray="4 8" opacity="0.45" />
+      <circle cx="300" cy="300" r="250" stroke="url(#goldGrad)" stroke-width="0.7" opacity="0.28" />
+      <g fill="#E5C675" font-family="Songti SC, STSong, serif" font-size="15" text-anchor="middle" opacity="0.45">
+        <text x="300" y="34">子</text>
+        <text x="434" y="70" transform="rotate(30 434 70)">丑</text>
+        <text x="530" y="168" transform="rotate(60 530 168)">寅</text>
+        <text x="566" y="305" transform="rotate(90 566 305)">卯</text>
+        <text x="530" y="438" transform="rotate(120 530 438)">辰</text>
+        <text x="434" y="534" transform="rotate(150 434 534)">巳</text>
+        <text x="300" y="570" transform="rotate(180 300 570)">午</text>
+        <text x="166" y="534" transform="rotate(210 166 534)">未</text>
+        <text x="70" y="438" transform="rotate(240 70 438)">申</text>
+        <text x="34" y="305" transform="rotate(270 34 305)">酉</text>
+        <text x="70" y="168" transform="rotate(300 70 168)">戌</text>
+        <text x="166" y="70" transform="rotate(330 166 70)">亥</text>
+      </g>
+      <defs>
+        <linearGradient id="goldGrad" x1="0" y1="0" x2="600" y2="600">
+          <stop offset="0%" stop-color="#FFF0BF" />
+          <stop offset="50%" stop-color="#D4AF37" />
+          <stop offset="100%" stop-color="#7B5B1E" />
+        </linearGradient>
+      </defs>
+    </svg>
+    <svg class="astrolabe astrolabe-inner" viewBox="0 0 600 600" fill="none">
+      <circle cx="300" cy="300" r="215" stroke="url(#goldGrad2)" stroke-width="1" opacity="0.32" />
+      <circle cx="300" cy="300" r="165" stroke="url(#goldGrad2)" stroke-width="0.7" stroke-dasharray="2 10" opacity="0.38" />
+      <polygon points="300,90 482,405 118,405" stroke="url(#goldGrad2)" stroke-width="0.8" opacity="0.24" />
+      <polygon points="300,510 118,195 482,195" stroke="url(#goldGrad2)" stroke-width="0.8" opacity="0.24" />
+      <circle cx="300" cy="300" r="95" stroke="url(#goldGrad2)" stroke-width="0.8" stroke-dasharray="6 6" opacity="0.3" />
+      <defs>
+        <linearGradient id="goldGrad2" x1="600" y1="0" x2="0" y2="600">
+          <stop offset="0%" stop-color="#F6E2A5" />
+          <stop offset="50%" stop-color="#C99B3B" />
+          <stop offset="100%" stop-color="#9E3B2B" />
+        </linearGradient>
+      </defs>
+    </svg>
+  </div>
+
+  <div class="app-shell">
+    <!-- 顶部品牌区 -->
+    <header class="hero">
+      <div class="hero-badge">
+        <span class="seal">观星</span>
+        <span class="badge-text">传统子平八字 · 天文节气排盘 · 公益免费</span>
+      </div>
+      <h1 class="hero-title">五行算命大师</h1>
+      <p class="hero-sub">精准四柱排盘 × 东方命理美学，读懂你的天赋底色、每日运势与缘分契合</p>
+
+      <!-- 模式切换（四大术数） -->
+      <nav class="mode-tabs" role="tablist">
+        <button class="mode-tab active" data-mode="personal" role="tab" aria-selected="true">
+          <span class="tab-icon">✦</span> 八字精批
+        </button>
+        <button class="mode-tab" data-mode="hepan" role="tab" aria-selected="false">
+          <span class="tab-icon">❖</span> 缘分合盘
+        </button>
+        <button class="mode-tab" data-mode="divination" role="tab" aria-selected="false">
+          <span class="tab-icon">☯</span> 周易起卦
+        </button>
+        <button class="mode-tab" data-mode="lot" role="tab" aria-selected="false">
+          <span class="tab-icon">✧</span> 观星灵签
+        </button>
+      </nav>
+    </header>
+
+    <!-- 个人排盘表单 -->
+    <section id="panel-personal" class="card form-card">
+      <div class="card-corner tl"></div>
+      <div class="card-corner tr"></div>
+      <div class="card-corner bl"></div>
+      <div class="card-corner br"></div>
+
+      <!-- 历史命盘本地存档 -->
+      <div id="history-bar" class="history-bar hidden">
+        <div class="history-head">
+          <span class="history-label">✦ 最近测算存档</span>
+          <button type="button" id="btn-clear-history" class="btn-link">清空</button>
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </div>
+
+      <!-- 一句话智能填表 -->
+      <div class="smart-parse-box">
+        <div class="smart-parse-row">
+          <input type="text" id="smart-input" placeholder="快捷粘贴识别，如：女 1998年农历8月16 早上10点 张敏" maxlength="80" />
+          <button type="button" id="btn-smart-parse" class="btn-outline">智能填表</button>
+        </div>
+        <div id="smart-parse-tip" class="smart-tip hidden"></div>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label>姓名（选填）</label>
+          <input type="text" id="p-name" placeholder="请输入真实姓名或姓氏" maxlength="16" />
+        </div>
+
+        <div class="field">
+          <label>性别（决定大运顺逆）</label>
+          <div class="segmented" data-group="p-gender">
+            <button type="button" class="seg-btn active" data-value="female">坤造 · 女</button>
+            <button type="button" class="seg-btn" data-value="male">乾造 · 男</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>历法类型</label>
+          <div class="segmented" data-group="p-cal">
+            <button type="button" class="seg-btn active" data-value="solar">公历（阳历）</button>
+            <button type="button" class="seg-btn" data-value="lunar">农历（阴历）</button>
+          </div>
+        </div>
+
+        <div class="field field-date">
+          <label>出生日期</label>
+          <div class="date-row">
+            <select id="p-year"></select>
+            <select id="p-month"></select>
+            <select id="p-day"></select>
+          </div>
+          <label class="leap-check hidden" id="p-leap-wrap">
+            <input type="checkbox" id="p-leap" /> 当月为农历闰月
+          </label>
+        </div>
+
+        <div class="field">
+          <label>出生时辰</label>
+          <select id="p-hour"></select>
+        </div>
+
+        <div class="field field-full">
+          <label>最想重点了解（八大专项）</label>
+          <div class="pill-group" id="p-focus-group">
+            <button type="button" class="pill active" data-value="综合">全盘精批</button>
+            <button type="button" class="pill" data-value="事业财运">事业搞钱</button>
+            <button type="button" class="pill" data-value="感情桃花">感情桃花</button>
+            <button type="button" class="pill" data-value="流年运势">2026流年</button>
+            <button type="button" class="pill" data-value="财富格局">财富格局</button>
+            <button type="button" class="pill" data-value="学业考运">学业考运</button>
+            <button type="button" class="pill" data-value="性格天赋">性格天赋</button>
+            <button type="button" class="pill" data-value="健康调养">健康调养</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="btn-personal-submit" class="btn-primary">
+        <span class="btn-glow"></span>
+        <span>起盘推演 · 免费精批</span>
+      </button>
+    </section>
+
+    <!-- 双人合盘表单 -->
+    <section id="panel-hepan" class="card form-card hidden">
+      <div class="card-corner tl"></div>
+      <div class="card-corner tr"></div>
+      <div class="card-corner bl"></div>
+      <div class="card-corner br"></div>
+
+      <div class="hepan-relation-bar">
+        <label>你们当前的关系</label>
+        <div class="pill-group" id="h-relation-group">
+          <button type="button" class="pill active" data-value="初识心动">初识心动</button>
+          <button type="button" class="pill" data-value="暧昧升温">暧昧升温</button>
+          <button type="button" class="pill" data-value="恋爱伴侣">恋爱伴侣</button>
+          <button type="button" class="pill" data-value="长期夫妻">夫妻伴侣</button>
+          <button type="button" class="pill" data-value="事业搭档">事业搭档</button>
+        </div>
+      </div>
+
+      <div class="hepan-columns">
+        <!-- 甲方 -->
+        <div class="person-box">
+          <div class="person-title"><span class="dot gold"></span> 第一位（本人）</div>
+          <div class="field">
+            <label>姓名（选填）</label>
+            <input type="text" id="a-name" placeholder="请输入本人真实姓名" maxlength="14" />
+          </div>
+          <div class="field-inline">
+            <div class="segmented small" data-group="a-gender">
+              <button type="button" class="seg-btn active" data-value="female">女</button>
+              <button type="button" class="seg-btn" data-value="male">男</button>
+            </div>
+            <div class="segmented small" data-group="a-cal">
+              <button type="button" class="seg-btn active" data-value="solar">公历</button>
+              <button type="button" class="seg-btn" data-value="lunar">农历</button>
+            </div>
+          </div>
+          <div class="date-row">
+            <select id="a-year"></select>
+            <select id="a-month"></select>
+            <select id="a-day"></select>
+          </div>
+          <div class="field">
+            <select id="a-hour"></select>
+          </div>
+        </div>
+
+        <!-- 乙方 -->
+        <div class="person-box">
+          <div class="person-title"><span class="dot crimson"></span> 第二位（对方）</div>
+          <div class="field">
+            <label>姓名（选填）</label>
+            <input type="text" id="b-name" placeholder="请输入对方真实姓名" maxlength="14" />
+          </div>
+          <div class="field-inline">
+            <div class="segmented small" data-group="b-gender">
+              <button type="button" class="seg-btn" data-value="female">女</button>
+              <button type="button" class="seg-btn active" data-value="male">男</button>
+            </div>
+            <div class="segmented small" data-group="b-cal">
+              <button type="button" class="seg-btn active" data-value="solar">公历</button>
+              <button type="button" class="seg-btn" data-value="lunar">农历</button>
+            </div>
+          </div>
+          <div class="date-row">
+            <select id="b-year"></select>
+            <select id="b-month"></select>
+            <select id="b-day"></select>
+          </div>
+          <div class="field">
+            <select id="b-hour"></select>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="btn-hepan-submit" class="btn-primary">
+        <span class="btn-glow"></span>
+        <span>双盘合参 · 测算缘分契合度</span>
+      </button>
+    </section>
+
+    <!-- 周易起卦（梅花易数）表单 -->
+    <section id="panel-divination" class="card form-card hidden">
+      <div class="card-corner tl"></div>
+      <div class="card-corner tr"></div>
+      <div class="card-corner bl"></div>
+      <div class="card-corner br"></div>
+
+      <div class="form-grid">
+        <div class="field field-full">
+          <label>所问类别</label>
+          <div class="pill-group" id="d-cat-group">
+            <button type="button" class="pill active" data-value="综合抉择">综合抉择</button>
+            <button type="button" class="pill" data-value="感情桃花">感情关系</button>
+            <button type="button" class="pill" data-value="事业跳槽">事业跳槽</button>
+            <button type="button" class="pill" data-value="求财投资">求财合作</button>
+            <button type="button" class="pill" data-value="考试出行">考试出行</button>
+            <button type="button" class="pill" data-value="寻人寻物">寻人寻物</button>
+          </div>
+        </div>
+
+        <div class="field field-full">
+          <label>心中默念一件具体的事（越具体断卦越准，无需生辰）</label>
+          <input type="text" id="d-question" placeholder="例如：最近适合跳槽吗？TA 对我是什么心意？这个合作能成吗？" maxlength="100" />
+        </div>
+
+        <div class="field">
+          <label>起卦方式</label>
+          <div class="segmented" data-group="d-mode">
+            <button type="button" class="seg-btn active" data-value="random">心念时间起卦</button>
+            <button type="button" class="seg-btn" data-value="number">报数起卦</button>
+          </div>
+        </div>
+
+        <div class="field hidden" id="d-numbers-wrap">
+          <label>心中闪过的三个正整数（上卦 · 下卦 · 动爻）</label>
+          <div class="date-row">
+            <input type="text" id="d-num1" inputmode="numeric" placeholder="数一(如7)" maxlength="4" />
+            <input type="text" id="d-num2" inputmode="numeric" placeholder="数二(如12)" maxlength="4" />
+            <input type="text" id="d-num3" inputmode="numeric" placeholder="数三(选填)" maxlength="4" />
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="btn-divination-submit" class="btn-primary">
+        <span class="btn-glow"></span>
+        <span>诚心起卦 · 梅花易数断吉凶</span>
+      </button>
+    </section>
+
+    <!-- 观星灵签（摇签祈福）表单 -->
+    <section id="panel-lot" class="card form-card hidden">
+      <div class="card-corner tl"></div>
+      <div class="card-corner tr"></div>
+      <div class="card-corner bl"></div>
+      <div class="card-corner br"></div>
+
+      <div class="form-grid">
+        <div class="field field-full">
+          <label>祈福方向</label>
+          <div class="pill-group" id="l-cat-group">
+            <button type="button" class="pill active" data-value="综合运势">综合运势</button>
+            <button type="button" class="pill" data-value="姻缘感情">姻缘感情</button>
+            <button type="button" class="pill" data-value="事业前程">事业前程</button>
+            <button type="button" class="pill" data-value="正偏财运">正偏财运</button>
+            <button type="button" class="pill" data-value="学业考运">学业考运</button>
+            <button type="button" class="pill" data-value="平安顺遂">平安顺遂</button>
+          </div>
+        </div>
+
+        <div class="field field-full">
+          <label>心中默念所求之事（选填，填写后大师将结合签诗为你一对一解签）</label>
+          <input type="text" id="l-question" placeholder="例如：近期心愿能否达成？接下来三个月该注意什么？" maxlength="100" />
+        </div>
+      </div>
+
+      <button type="button" id="btn-lot-submit" class="btn-primary">
+        <span class="btn-glow"></span>
+        <span>诚心摇签 · 抽取今日观星灵签</span>
+      </button>
+    </section>
+
+    <!-- 结果展示区域 -->
+    <main id="result-area" class="result-area hidden">
+      <!-- 个人命盘卡片 -->
+      <section id="personal-chart-card" class="card chart-card hidden">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title" id="chart-title">命盘总览</h2>
+            <p class="section-meta" id="chart-meta"></p>
+          </div>
+          <button type="button" id="btn-open-share" class="btn-outline">
+            <span>✦</span> 生成古风命理签
+          </button>
+        </div>
+
+        <!-- 日主核心牌 -->
+        <div class="daymaster-banner" id="daymaster-banner"></div>
+
+        <!-- 四柱八字宫格 -->
+        <div class="pillars-grid" id="pillars-grid"></div>
+
+        <!-- 五行能量 + 喜用神 -->
+        <div class="wuxing-panel">
+          <div class="wuxing-bars" id="wuxing-bars"></div>
+          <div class="lucky-box" id="lucky-box"></div>
+        </div>
+
+        <!-- 命带神煞 -->
+        <div class="sub-block" id="shensha-block">
+          <h3 class="sub-title">命带神煞</h3>
+          <div class="shensha-list" id="shensha-list"></div>
+        </div>
+
+        <!-- 大运排盘 -->
+        <div class="sub-block">
+          <div class="sub-head-row">
+            <h3 class="sub-title">大运走势</h3>
+            <span class="muted-note" id="start-yun-desc"></span>
+          </div>
+          <div class="dayun-track" id="dayun-track"></div>
+        </div>
+      </section>
+
+      <!-- 每日运势 / 今日开运指南卡片（个人模式展示） -->
+      <section id="daily-card" class="card daily-card hidden">
+        <div class="section-head">
+          <div class="reading-head-left">
+            <span class="seal small">日签</span>
+            <div>
+              <h2 class="section-title">今日运势 · 开运指南</h2>
+              <p class="section-meta" id="daily-meta"></p>
+            </div>
+          </div>
+          <button type="button" id="btn-export-daily" class="btn-outline">
+            <span>✦</span> 生成今日日签
+          </button>
+        </div>
+        <div id="daily-body"></div>
+      </section>
+
+      <!-- 双人合盘卡片 -->
+      <section id="hepan-chart-card" class="card chart-card hidden">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title" id="hepan-title">双人缘分合盘</h2>
+            <p class="section-meta" id="hepan-meta"></p>
+          </div>
+          <button type="button" id="btn-open-hepan-share" class="btn-outline">
+            <span>✦</span> 生成合盘缘分签
+          </button>
+        </div>
+
+        <div class="hepan-score-hero" id="hepan-score-hero"></div>
+        <div class="hepan-metrics" id="hepan-metrics"></div>
+      </section>
+
+      <!-- 周易梅花易数卦象卡片 -->
+      <section id="divination-card" class="card chart-card hidden">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title" id="div-title">梅花易数 · 卦象总览</h2>
+            <p class="section-meta" id="div-meta"></p>
+          </div>
+          <button type="button" id="btn-export-divination" class="btn-outline">
+            <span>✦</span> 生成古风卦象签
+          </button>
+        </div>
+        <div id="div-body"></div>
+      </section>
+
+      <!-- 观星灵签展示卡片 -->
+      <section id="lot-card" class="card chart-card hidden">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title" id="lot-title">观星灵签</h2>
+            <p class="section-meta" id="lot-meta"></p>
+          </div>
+          <button type="button" id="btn-export-lot" class="btn-outline">
+            <span>✦</span> 生成古风灵签图
+          </button>
+        </div>
+        <div id="lot-body"></div>
+      </section>
+
+      <!-- AI 大师精批解读区 -->
+      <section class="card reading-card">
+        <div class="section-head">
+          <div class="reading-head-left">
+            <span class="seal small">精批</span>
+            <h2 class="section-title">大师深度解读</h2>
+          </div>
+          <div class="reading-head-actions">
+            <span class="status-pill" id="ai-status">推演中...</span>
+            <button type="button" id="btn-copy-reading" class="btn-outline hidden">复制文本</button>
+            <button type="button" id="btn-export-reading" class="btn-outline hidden">
+              <span>✦</span> 导出长图
+            </button>
+          </div>
+        </div>
+
+        <!-- 实时推演状态条（防卡死焦虑） -->
+        <div id="ai-status-bar" class="ai-status-bar hidden">
+          <div class="status-bar-left">
+            <span id="ai-spinner" class="gold-spinner"></span>
+            <span id="ai-stage-text" class="stage-text">正在连接观星大模型...</span>
+          </div>
+          <div class="status-bar-right">
+            <span id="ai-elapsed">耗时 00:00</span>
+            <span class="sep">·</span>
+            <span id="ai-char-count">0 字</span>
+          </div>
+        </div>
+
+        <div id="ai-output" class="markdown-body"></div>
+
+        <!-- 未配置 API Key 时的优雅引导 -->
+        <div id="llm-config-guide" class="config-guide hidden">
+          <div class="guide-title">⚡ 精准排盘已完成，配置大模型 API Key 即可解锁 AI 大师深度精批</div>
+          <p>请在项目根目录创建 <code>.env</code> 文件并填入你的 API Key（支持 DeepSeek / 通义千问 / OpenAI 等）：</p>
+          <pre>LLM_BASE_URL=https://api.deepseek.com/v1
+LLM_API_KEY=sk-你的密钥
+LLM_MODEL=deepseek-chat</pre>
+          <p class="guide-tip">上方四柱排盘、五行能量、神煞、大运、今日运势与古风签图现在即可免费体验！</p>
+        </div>
+      </section>
+
+      <!-- 结合喜用神的姓名 / 艺名建议卡片（个人模式展示） -->
+      <section id="naming-card" class="card naming-card hidden">
+        <div class="section-head">
+          <div class="reading-head-left">
+            <span class="seal small">赐名</span>
+            <h2 class="section-title">五行姓名 / 艺名建议</h2>
+          </div>
+          <div class="reading-head-actions">
+            <button type="button" id="btn-copy-naming" class="btn-outline hidden">复制文本</button>
+            <button type="button" id="btn-export-naming" class="btn-outline hidden">
+              <span>✦</span> 导出长图
+            </button>
+          </div>
+        </div>
+
+        <div class="naming-controls">
+          <div class="pill-group" id="naming-mode-group">
+            <button type="button" class="pill active" data-value="recommend_alias">推荐旺运艺名/网名</button>
+            <button type="button" class="pill" data-value="recommend_real">推荐正式佳名</button>
+            <button type="button" class="pill" data-value="analyze">测评当前姓名</button>
+          </div>
+          <div class="naming-row">
+            <input type="text" id="naming-surname" placeholder="姓氏（选填）" maxlength="4" />
+            <select id="naming-style">
+              <option value="古风雅致">古风雅致</option>
+              <option value="诗经楚辞">诗经楚辞</option>
+              <option value="现代简约">现代简约</option>
+              <option value="飒爽大气">飒爽大气</option>
+            </select>
+            <button type="button" id="btn-run-naming" class="btn-send">大师赐名</button>
+          </div>
+        </div>
+
+        <div id="naming-output" class="markdown-body hidden"></div>
+      </section>
+
+      <!-- 大师多轮追问区 -->
+      <section id="chat-card" class="card chat-card">
+        <div class="section-head">
+          <div class="reading-head-left">
+            <span class="seal small">问卦</span>
+            <h2 class="section-title">继续向大师追问</h2>
+          </div>
+          <div class="reading-head-actions">
+            <span class="muted-note">已绑定当前命盘</span>
+            <button type="button" id="btn-export-chat-all" class="btn-outline hidden">
+              <span>✦</span> 导出全部追问长图
+            </button>
+          </div>
+        </div>
+
+        <div class="quick-questions" id="quick-questions"></div>
+        <div class="chat-messages" id="chat-messages"></div>
+
+        <form id="chat-form" class="chat-input-bar">
+          <input type="text" id="chat-input" placeholder="例如：2026丙午年我适合换工作吗？我的正缘大概是什么气质？" maxlength="200" />
+          <button type="submit" id="btn-chat-send" class="btn-send">发问</button>
+        </form>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>观星阁 · 五行算命大师 · 所有命理推演基于中国传统文化，仅供自我探索与文化交流参考</p>
+    </footer>
+  </div>
+
+  <!-- 古风命理签 / 长图分享弹窗（同时渲染高清 IMG 支持手机长按保存） -->
+  <div id="share-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-head">
+        <h3>古风命理签 · 一键保存分享</h3>
+        <button type="button" id="btn-close-modal" class="btn-close" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="mobile-save-tip">提示：手机端可直接<strong>长按下方图片</strong>保存相册或转发好友</p>
+        <div class="canvas-wrap">
+          <canvas id="share-canvas" width="750" height="1280" class="hidden"></canvas>
+          <img id="share-preview-img" alt="古风命理签预览" />
+        </div>
+        <div class="share-controls">
+          <label>底部署名 / 寄语（可自定义）</label>
+          <div class="share-sign-row">
+            <input type="text" id="share-signature" value="观星阁 · 五行算命大师 · 免费精准排盘" maxlength="32" />
+            <button type="button" id="btn-refresh-card" class="btn-outline">刷新</button>
+          </div>
+          <button type="button" id="btn-download-card" class="btn-primary">
+            <span>下载高清图片 PNG</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/share-card.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

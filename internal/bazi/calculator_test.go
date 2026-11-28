@@ -1,0 +1,117 @@
+package bazi
+
+import (
+	"testing"
+)
+
+func TestLiChunBoundaryAndDayPillar(t *testing.T) {
+	// 2024年立春北京时间约在 2月4日 16:27
+	// 立春前：仍属 2023 癸卯年、乙丑月、戊戌日
+	before, err := Calculate(ChartRequest{
+		CalendarType: "solar",
+		Year:         2024,
+		Month:        2,
+		Day:          4,
+		Hour:         15,
+		Minute:       0,
+		Gender:       "male",
+	})
+	if err != nil {
+		t.Fatalf("Calculate before lichun failed: %v", err)
+	}
+	if before.Pillars[0].GanZhi != "癸卯" {
+		t.Errorf("立春前年柱应为 癸卯，实际为 %s", before.Pillars[0].GanZhi)
+	}
+	if before.Pillars[1].GanZhi != "乙丑" {
+		t.Errorf("立春前月柱应为 乙丑，实际为 %s", before.Pillars[1].GanZhi)
+	}
+	if before.Pillars[2].GanZhi != "戊戌" {
+		t.Errorf("2024-02-04 日柱应为 戊戌，实际为 %s", before.Pillars[2].GanZhi)
+	}
+
+	// 立春后：进入 2024 甲辰年、丙寅月、戊戌日
+	after, err := Calculate(ChartRequest{
+		CalendarType: "solar",
+		Year:         2024,
+		Month:        2,
+		Day:          4,
+		Hour:         17,
+		Minute:       0,
+		Gender:       "male",
+	})
+	if err != nil {
+		t.Fatalf("Calculate after lichun failed: %v", err)
+	}
+	if after.Pillars[0].GanZhi != "甲辰" {
+		t.Errorf("立春后年柱应为 甲辰，实际为 %s", after.Pillars[0].GanZhi)
+	}
+	if after.Pillars[1].GanZhi != "丙寅" {
+		t.Errorf("立春后月柱应为 丙寅，实际为 %s", after.Pillars[1].GanZhi)
+	}
+	if after.Pillars[2].GanZhi != "戊戌" {
+		t.Errorf("2024-02-04 日柱应为 戊戌，实际为 %s", after.Pillars[2].GanZhi)
+	}
+}
+
+func TestShiShenZhengYinPianYin(t *testing.T) {
+	// 甲(0, 阳木) 见 癸(9, 阴水) 应为 正印；见 壬(8, 阳水) 应为 偏印
+	if got := calcShiShen(0, 9); got != "正印" {
+		t.Errorf("甲见癸应为正印，实际为 %s", got)
+	}
+	if got := calcShiShen(0, 8); got != "偏印" {
+		t.Errorf("甲见壬应为偏印，实际为 %s", got)
+	}
+}
+
+func TestLunarConversionAndHepan(t *testing.T) {
+	// 2024年正月初一 = 2024-02-10
+	y, m, d, err := LunarToSolar(2024, 1, 1, false)
+	if err != nil {
+		t.Fatalf("LunarToSolar failed: %v", err)
+	}
+	if y != 2024 || m != 2 || d != 10 {
+		t.Errorf("2024农历正月初一应为 2024-02-10，实际为 %d-%02d-%02d", y, m, d)
+	}
+
+	hp, err := AnalyzeHepan(HepanRequest{
+		PersonA: ChartRequest{Name: "星辰", CalendarType: "solar", Year: 1998, Month: 5, Day: 18, Hour: 10, Gender: "male"},
+		PersonB: ChartRequest{Name: "月微", CalendarType: "solar", Year: 1999, Month: 10, Day: 6, Hour: 20, Gender: "female"},
+		Relation: "恋爱",
+	})
+	if err != nil {
+		t.Fatalf("AnalyzeHepan failed: %v", err)
+	}
+	if hp.Score < 66 || hp.Score > 98 {
+		t.Errorf("合盘分数超出预期范围: %d", hp.Score)
+	}
+}
+
+func TestUnknownHourAndDivination(t *testing.T) {
+	c, err := Calculate(ChartRequest{
+		CalendarType: "solar",
+		Year:         1998,
+		Month:        8,
+		Day:          16,
+		Hour:         -1,
+		UnknownHour:  true,
+		Gender:       "female",
+	})
+	if err != nil {
+		t.Fatalf("Calculate unknown hour failed: %v", err)
+	}
+	if !c.UnknownHour || c.Pillars[3].GanZhi != "时辰不详" {
+		t.Errorf("时辰不详标记异常: %+v", c.Pillars[3])
+	}
+
+	d := CastMeihua(DivinationRequest{
+		Question: "近期适合换工作吗？",
+		Category: "事业跳槽",
+		Mode:     "number",
+		Num1:     7,
+		Num2:     12,
+		Num3:     3,
+	})
+	if d.MainHex.Name == "" || d.ChangedHex.Name == "" || d.MovingLine != 3 {
+		t.Errorf("梅花易数起卦结果异常: %+v", d)
+	}
+}

@@ -1,0 +1,502 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"fortune-master/internal/bazi"
+	"fortune-master/internal/config"
+	"fortune-master/internal/llm"
+	"fortune-master/internal/prompt"
+	"fortune-master/internal/store"
+)
+
+// Server HTTP 服务处理器
+type Server struct {
+	cfg       *config.Config
+	llmClient *llm.Client
+	store     *store.Store
+	staticFS  fs.FS
+}
+
+func New(cfg *config.Config, st *store.Store, staticFS fs.FS) *Server {
+	return &Server{
+		cfg:       cfg,
+		llmClient: llm.NewClient(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel, cfg.LLMProxy),
+		store:     st,
+		staticFS:  staticFS,
+	}
+}
+
+func (s *Server) Routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/health", s.handleHealth)
+	mux.HandleFunc("/api/bazi/chart", s.handleBaziChart)
+	mux.HandleFunc("/api/bazi/interpret", s.handleBaziInterpret)
+	mux.HandleFunc("/api/bazi/daily", s.handleBaziDaily)
+	mux.HandleFunc("/api/bazi/naming", s.handleBaziNaming)
+	mux.HandleFunc("/api/hepan/analyze", s.handleHepanAnalyze)
+	mux.HandleFunc("/api/divination/cast", s.handleDivinationCast)
+	mux.HandleFunc("/api/lot/draw", s.handleLotDraw)
+	mux.HandleFunc("/api/chat", s.handleChat)
+
+	// 后台管理页与 API
+	mux.HandleFunc("/admin", s.handleAdminPage)
+	mux.HandleFunc("/api/admin/records", s.handleAdminRecords)
+	mux.HandleFunc("/api/admin/records/", s.handleAdminRecordDelete)
+
+	fileServer := http.FileServer(http.FS(s.staticFS))
+	mux.Handle("/", fileServer)
+	return withCORS(mux)
+}
+
+func withCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Admin-Password")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func writeJSON(w http.ResponseWriter, status int, data any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(data)
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]any{"error": msg})
+}
+
+func clientIP(r *http.Request) string {
+	if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
+		parts := strings.Split(xff, ",")
+		if len(parts) > 0 && strings.TrimSpace(parts[0]) != "" {
+			return strings.TrimSpace(parts[0])
+		}
+	}
+	if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
+		return xri
+	}
+	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
+	if err == nil && host != "" {
+		return host
+	}
+	return strings.TrimSpace(r.RemoteAddr)
+}
+
+func (s *Server) logUserInput(r *http.Request, recType, typeLabel, summary string, inputObj any, resultSummary string) int64 {
+	if s.store == nil {
+		return 0
+	}
+	rawJSON, _ := json.Marshal(inputObj)
+	ua := r.UserAgent()
+	id, _ := s.store.InsertRecord(store.Record{
+		RecordType:    recType,
+		TypeLabel:     typeLabel,
+		Summary:       summary,
+		InputJSON:     string(rawJSON),
+		ResultSummary: resultSummary,
+		IP:            clientIP(r),
+		Browser:       store.ParseBrowser(ua),
+		UserAgent:     ua,
+		Referer:       r.Referer(),
+		AcceptLang:    r.Header.Get("Accept-Language"),
+	})
+	return id
+}
+
+func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":    "ok",
+		"port":      s.cfg.Port,
+		"llm_ready": s.llmClient.IsConfigured(),
+		"llm_model": s.llmClient.Model(),
+	})
+}
+
+func (s *Server) handleBaziChart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req bazi.ChartRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	chart, err := bazi.Calculate(req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"chart":   chart,
+		"context": prompt.FormatChartContext(chart),
+	})
+}
+
+func (s *Server) handleBaziInterpret(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req bazi.ChartRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	chart, err := bazi.Calculate(req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	focus := req.Focus
+	if focus == "" {
+		focus = "综合"
+	}
+	summary := fmt.Sprintf("%s · %s · %s · 关注:%s", chart.Name, chart.Gender, chart.SolarDate, focus)
+	resSummary := fmt.Sprintf("%s %s %s %s｜%s｜喜用:%s",
+		chart.Pillars[0].GanZhi, chart.Pillars[1].GanZhi, chart.Pillars[2].GanZhi, chart.Pillars[3].GanZhi,
+		chart.Strength, strings.Join(chart.Favorable, "、"))
+	recID := s.logUserInput(r, "bazi", "八字精批", summary, req, resSummary)
+
+	s.streamSSE(w, r, recID, "chart", map[string]any{
+		"chart":   chart,
+		"daily":   bazi.CalcDailyFortune(chart, time.Now()),
+		"context": prompt.FormatChartContext(chart),
+	}, prompt.BuildPersonalMessages(chart, req.Focus))
+}
+
+func (s *Server) handleBaziDaily(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req bazi.ChartRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	chart, err := bazi.Calculate(req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	daily := bazi.CalcDailyFortune(chart, time.Now())
+	writeJSON(w, http.StatusOK, map[string]any{
+		"chart": chart,
+		"daily": daily,
+	})
+}
+
+type namingReq struct {
+	Chart   bazi.ChartRequest `json:"chart"`
+	Mode    string            `json:"mode"`
+	Surname string            `json:"surname"`
+	Style   string            `json:"style"`
+}
+
+func (s *Server) handleBaziNaming(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req namingReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	chart, err := bazi.Calculate(req.Chart)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	summary := fmt.Sprintf("%s · %s · 姓氏:%s · 风格:%s", chart.Name, req.Mode, req.Surname, req.Style)
+	recID := s.logUserInput(r, "naming", "五行赐名", summary, req, "喜用:"+strings.Join(chart.Favorable, "、"))
+	msgs := prompt.BuildNamingMessages(chart, req.Mode, req.Surname, req.Style)
+	s.streamSSE(w, r, recID, "chart", map[string]any{
+		"chart": chart,
+	}, msgs)
+}
+
+func (s *Server) handleHepanAnalyze(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req bazi.HepanRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	hp, err := bazi.AnalyzeHepan(req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	summary := fmt.Sprintf("%s(%s) × %s(%s) · %s", hp.PersonA.Name, hp.PersonA.Gender, hp.PersonB.Name, hp.PersonB.Gender, hp.Relation)
+	resSummary := fmt.Sprintf("契合度 %d/100｜%s", hp.Score, hp.MatchType)
+	recID := s.logUserInput(r, "hepan", "缘分合盘", summary, req, resSummary)
+
+	s.streamSSE(w, r, recID, "hepan", map[string]any{
+		"hepan":   hp,
+		"context": prompt.FormatHepanContext(hp),
+	}, prompt.BuildHepanMessages(hp))
+}
+
+func (s *Server) handleDivinationCast(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req bazi.DivinationRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	res := bazi.CastMeihua(req)
+	ctxText := fmt.Sprintf("【周易梅花易数】所问：%s｜本卦：%s｜互卦：%s｜变卦：%s｜%s｜%s",
+		res.Question, res.MainHex.Name, res.MutualHex.Name, res.ChangedHex.Name, res.MovingLineStr, res.TiYongRel)
+	summary := fmt.Sprintf("[%s] %s", res.Category, res.Question)
+	resSummary := fmt.Sprintf("%s之%s｜%s｜%s", res.MainHex.Name, res.ChangedHex.Name, res.MovingLineStr, res.Tendency)
+	recID := s.logUserInput(r, "divination", "周易起卦", summary, req, resSummary)
+
+	s.streamSSE(w, r, recID, "divination", map[string]any{
+		"divination": res,
+		"context":    ctxText,
+	}, prompt.BuildDivinationMessages(res))
+}
+
+func (s *Server) handleLotDraw(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req bazi.LotRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	lot := bazi.DrawFortuneLot()
+	ctxText := fmt.Sprintf("【观星灵签】%s（%s）｜典故：%s｜签诗：%s｜所问：%s",
+		lot.Title, lot.Level, lot.Allusion, strings.ReplaceAll(lot.Poem, "\n", " "), req.Question)
+	qText := strings.TrimSpace(req.Question)
+	if qText == "" {
+		qText = "综合祈福"
+	}
+	summary := fmt.Sprintf("[%s] %s", req.Category, qText)
+	resSummary := fmt.Sprintf("%s（%s）", lot.Title, lot.Level)
+	recID := s.logUserInput(r, "lot", "观星灵签", summary, req, resSummary)
+
+	s.streamSSE(w, r, recID, "lot", map[string]any{
+		"lot":      lot,
+		"question": req.Question,
+		"category": req.Category,
+		"context":  ctxText,
+	}, prompt.BuildLotMessages(lot, req.Question, req.Category))
+}
+
+type chatReq struct {
+	Context  string        `json:"context"`
+	History  []llm.Message `json:"history"`
+	Question string        `json:"question"`
+}
+
+func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req chatReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	if strings.TrimSpace(req.Question) == "" {
+		writeError(w, http.StatusBadRequest, "请输入你想追问的问题")
+		return
+	}
+	if strings.TrimSpace(req.Context) == "" {
+		writeError(w, http.StatusBadRequest, "请先完成测算后再向大师追问")
+		return
+	}
+
+	recID := s.logUserInput(r, "chat", "大师追问", strings.TrimSpace(req.Question), map[string]any{
+		"question": req.Question,
+		"context":  req.Context,
+	}, "追问对话")
+	msgs := prompt.BuildFollowupMessages(req.Context, req.History, req.Question)
+	s.streamSSE(w, r, recID, "", nil, msgs)
+}
+
+// --- 后台管理页面与 API ---
+
+func (s *Server) handleAdminPage(w http.ResponseWriter, r *http.Request) {
+	data, err := fs.ReadFile(s.staticFS, "admin.html")
+	if err != nil {
+		http.Error(w, "admin page not found", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write(data)
+}
+
+func (s *Server) checkAdminAuth(r *http.Request) bool {
+	pwd := strings.TrimSpace(r.Header.Get("X-Admin-Password"))
+	if pwd == "" {
+		pwd = strings.TrimSpace(r.URL.Query().Get("password"))
+	}
+	return pwd != "" && pwd == s.cfg.AdminPassword
+}
+
+func (s *Server) handleAdminRecords(w http.ResponseWriter, r *http.Request) {
+	if !s.checkAdminAuth(r) {
+		writeError(w, http.StatusUnauthorized, "管理员口令无效")
+		return
+	}
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 GET 请求")
+		return
+	}
+	recType := r.URL.Query().Get("type")
+	keyword := r.URL.Query().Get("keyword")
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+
+	records, total, err := s.store.QueryRecords(recType, keyword, limit, offset)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	stats, _ := s.store.GetStats()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"stats":   stats,
+		"records": records,
+		"total":   total,
+	})
+}
+
+func (s *Server) handleAdminRecordDelete(w http.ResponseWriter, r *http.Request) {
+	if !s.checkAdminAuth(r) {
+		writeError(w, http.StatusUnauthorized, "管理员口令无效")
+		return
+	}
+	if r.Method != http.MethodDelete {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 DELETE 请求")
+		return
+	}
+	idStr := strings.TrimPrefix(r.URL.Path, "/api/admin/records/")
+	id, err := strconv.ParseInt(strings.TrimSpace(idStr), 10, 64)
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "无效的记录 ID")
+		return
+	}
+	if err := s.store.DeleteRecord(id); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, initEvent string, initPayload any, messages []llm.Message) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		writeError(w, http.StatusInternalServerError, "当前环境不支持流式推送")
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+
+	sendEvent := func(event string, payload any) {
+		b, _ := json.Marshal(payload)
+		_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, string(b))
+		flusher.Flush()
+	}
+
+	if initEvent != "" && initPayload != nil {
+		sendEvent(initEvent, initPayload)
+	}
+
+	if !s.llmClient.IsConfigured() {
+		sendEvent("error", map[string]any{
+			"code":    "LLM_NOT_CONFIGURED",
+			"message": llm.ErrNotConfigured.Error(),
+		})
+		sendEvent("done", map[string]any{"ok": false})
+		return
+	}
+
+	sendEvent("status", map[string]any{
+		"stage":   "connecting",
+		"message": "正在连接观星大模型，请稍候...",
+		"model":   s.llmClient.Model(),
+	})
+
+	writingNotified := false
+	var fullReply strings.Builder
+	err := s.llmClient.StreamChat(r.Context(), messages, llm.StreamCallbacks{
+		OnConnected: func() {
+			sendEvent("status", map[string]any{
+				"stage":   "thinking",
+				"message": "连接成功，大师正在凝神观象推演命盘...",
+				"model":   s.llmClient.Model(),
+			})
+		},
+		OnReasoning: func() {
+			sendEvent("status", map[string]any{
+				"stage":   "reasoning",
+				"message": "大师正在深度推算五行喜忌与流年走势...",
+				"model":   s.llmClient.Model(),
+			})
+		},
+		OnDelta: func(delta string) error {
+			if !writingNotified {
+				writingNotified = true
+				sendEvent("status", map[string]any{
+					"stage":   "writing",
+					"message": "大师正在落笔批注...",
+					"model":   s.llmClient.Model(),
+				})
+			}
+			fullReply.WriteString(delta)
+			sendEvent("delta", map[string]string{"text": delta})
+			return nil
+		},
+	})
+	if recID > 0 && fullReply.Len() > 0 {
+		_ = s.store.UpdateAIReply(recID, fullReply.String())
+	}
+	if err != nil {
+		code := "LLM_ERROR"
+		if errors.Is(err, llm.ErrNotConfigured) {
+			code = "LLM_NOT_CONFIGURED"
+		}
+		sendEvent("error", map[string]any{
+			"code":    code,
+			"message": err.Error(),
+		})
+		sendEvent("done", map[string]any{"ok": false})
+		return
+	}
+
+	sendEvent("done", map[string]any{"ok": true})
+}

@@ -1,0 +1,910 @@
+// 古风鎏金朱砂命理签 / 合盘签 Canvas 2D 高清生成器（750 x 1280）
+window.ShareCard = (function () {
+  const W = 750;
+  const H = 1280;
+
+  const WX_COLORS = {
+    木: '#52D1A0',
+    火: '#F06A5A',
+    土: '#E2B45E',
+    金: '#E5E8F2',
+    水: '#5AA9F8',
+  };
+
+  function drawBackground(ctx) {
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#12141E');
+    bg.addColorStop(0.5, '#0A0B10');
+    bg.addColorStop(1, '#141118');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // 顶部星轨圆环装饰
+    ctx.save();
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.16)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(W / 2, 230, 200, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([5, 10]);
+    ctx.beginPath();
+    ctx.arc(W / 2, 230, 240, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // 外层双金框
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(28, 28, W - 56, H - 56);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(40, 40, W - 80, H - 80);
+
+    // 右上角朱砂印章
+    ctx.save();
+    ctx.fillStyle = '#B83226';
+    ctx.fillRect(W - 118, 66, 50, 86);
+    ctx.strokeStyle = '#F5E1A4';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(W - 114, 70, 42, 78);
+    ctx.fillStyle = '#FCEBD1';
+    ctx.font = 'bold 24px "Noto Serif SC", "Songti SC", serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('观', W - 93, 102);
+    ctx.fillText('星', W - 93, 134);
+    ctx.restore();
+  }
+
+  function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+    const chars = Array.from(text || '');
+    let line = '';
+    let count = 0;
+    for (let i = 0; i < chars.length; i++) {
+      const test = line + chars[i];
+      if (ctx.measureText(test).width > maxWidth && line !== '') {
+        count++;
+        if (maxLines && count >= maxLines) {
+          ctx.fillText(line.slice(0, -1) + '…', x, y);
+          return y + lineHeight;
+        }
+        ctx.fillText(line, x, y);
+        line = chars[i];
+        y += lineHeight;
+      } else {
+        line = test;
+      }
+    }
+    if (line) {
+      ctx.fillText(line, x, y);
+      y += lineHeight;
+    }
+    return y;
+  }
+
+  function extractQuote(aiText, fallback) {
+    if (!aiText) return fallback;
+    const m = aiText.match(/>\s*[「“]?([^」”\n]{8,60})[」”]?/);
+    if (m && m[1]) return m[1].trim();
+    return fallback;
+  }
+
+  function renderPersonal(canvas, chart, aiText, signature) {
+    const ctx = canvas.getContext('2d');
+    drawBackground(ctx);
+
+    // 抬头
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = '22px "Noto Serif SC", "Songti SC", serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('观 星 阁 · 五 行 命 理 签', W / 2, 104);
+
+    // 昵称与日主
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'bold 52px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillText(`${chart.day_master}命 · ${chart.day_nayin}`, W / 2, 198);
+
+    ctx.fillStyle = '#C9BFA8';
+    ctx.font = '24px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(`${chart.name}  |  ${chart.gender}命 · 属${chart.zodiac}  |  ${chart.strength}`, W / 2, 248);
+
+    // 判词卡片
+    const quote = extractQuote(aiText, chart.day_master_desc);
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.09)';
+    ctx.fillRect(68, 286, W - 136, 126);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+    ctx.strokeRect(68, 286, W - 136, 126);
+
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'italic 26px "Noto Serif SC", "Songti SC", serif';
+    ctx.textAlign = 'center';
+    wrapText(ctx, `「 ${quote} 」`, W / 2, 342, W - 180, 40, 2);
+
+    // 四柱八字宫格
+    const boxW = 142;
+    const gap = 16;
+    const startX = (W - (boxW * 4 + gap * 3)) / 2;
+    const topY = 450;
+
+    chart.pillars.forEach((p, idx) => {
+      const x = startX + idx * (boxW + gap);
+      ctx.fillStyle = idx === 2 ? 'rgba(212, 175, 55, 0.14)' : 'rgba(255, 255, 255, 0.03)';
+      ctx.fillRect(x, topY, boxW, 246);
+      ctx.strokeStyle = idx === 2 ? '#D4AF37' : 'rgba(212, 175, 55, 0.25)';
+      ctx.lineWidth = idx === 2 ? 2 : 1;
+      ctx.strokeRect(x, topY, boxW, 246);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#8F8776';
+      ctx.font = '20px sans-serif';
+      ctx.fillText(p.label, x + boxW / 2, topY + 34);
+
+      ctx.fillStyle = '#D4AF37';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.fillText(p.shishen, x + boxW / 2, topY + 66);
+
+      ctx.fillStyle = WX_COLORS[p.gan_wuxing] || '#F5E1A4';
+      ctx.font = 'bold 54px "Noto Serif SC", "Songti SC", serif';
+      ctx.fillText(p.gan, x + boxW / 2, topY + 132);
+
+      ctx.fillStyle = WX_COLORS[p.zhi_wuxing] || '#F5E1A4';
+      ctx.fillText(p.zhi, x + boxW / 2, topY + 194);
+
+      ctx.fillStyle = '#B8AE98';
+      ctx.font = '18px sans-serif';
+      ctx.fillText(p.nayin, x + boxW / 2, topY + 230);
+    });
+
+    // 五行能量条
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = 'bold 24px "Noto Serif SC", serif';
+    ctx.fillText('五行能量分布', 72, 754);
+
+    let barY = 796;
+    chart.wuxing_stats.forEach((wx) => {
+      ctx.fillStyle = WX_COLORS[wx.element] || '#F5E1A4';
+      ctx.font = 'bold 24px "Noto Serif SC", serif';
+      ctx.fillText(wx.element, 72, barY);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(118, barY - 18, 430, 18);
+
+      ctx.fillStyle = WX_COLORS[wx.element] || '#D4AF37';
+      ctx.fillRect(118, barY - 18, Math.max(12, (430 * wx.percent) / 100), 18);
+
+      ctx.fillStyle = '#EDE6D6';
+      ctx.font = '21px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${wx.percent}%  ${wx.level}`, W - 72, barY);
+      ctx.textAlign = 'left';
+      barY += 44;
+    });
+
+    // 喜用神与开运元素
+    const infoY = 1024;
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.08)';
+    ctx.fillRect(68, infoY, W - 136, 142);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.25)';
+    ctx.strokeRect(68, infoY, W - 136, 142);
+
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = '21px "PingFang SC", sans-serif';
+    const shortColors = (chart.lucky_colors || []).map((c) => c.split('/')[0]).join('、');
+    const favLine = `喜用五行：${chart.favorable.join('、')}   |   幸运色：${shortColors}   |   吉方：${(chart.lucky_dirs || []).slice(0, 2).join('、')}`;
+    wrapText(ctx, favLine, 92, infoY + 44, W - 184, 32, 2);
+    const shenShaNames = (chart.shensha || []).slice(0, 4).map((s) => s.name).join(' · ') || '平和清贵';
+    ctx.fillStyle = '#C9BFA8';
+    wrapText(ctx, `命带亮点：${shenShaNames}`, 92, infoY + 106, W - 184, 32, 1);
+
+    // 底部署名
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#9E947E';
+    ctx.font = '21px sans-serif';
+    ctx.fillText(signature || '观星阁 · 五行算命大师 · 免费精准排盘', W / 2, H - 64);
+  }
+
+  function renderHepan(canvas, hepan, aiText, signature) {
+    const ctx = canvas.getContext('2d');
+    drawBackground(ctx);
+
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = '22px "Noto Serif SC", "Songti SC", serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('观 星 阁 · 双 人 灵 魂 合 盘 签', W / 2, 104);
+
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'bold 46px "Noto Serif SC", serif';
+    ctx.fillText(`${hepan.person_a.name}  ×  ${hepan.person_b.name}`, W / 2, 194);
+
+    ctx.fillStyle = '#E06C5A';
+    ctx.font = 'bold 96px "Noto Serif SC", serif';
+    ctx.fillText(`${hepan.score}`, W / 2 - 20, 322);
+    ctx.fillStyle = '#C9BFA8';
+    ctx.font = '28px sans-serif';
+    ctx.fillText('/ 100', W / 2 + 72, 316);
+
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = '28px "Noto Serif SC", serif';
+    ctx.fillText(hepan.match_type, W / 2, 378);
+
+    // 缘分判词
+    const quote = extractQuote(aiText, hepan.complement);
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.09)';
+    ctx.fillRect(68, 422, W - 136, 146);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+    ctx.strokeRect(68, 422, W - 136, 146);
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'italic 26px "Noto Serif SC", serif';
+    wrapText(ctx, `「 ${quote} 」`, W / 2, 480, W - 180, 42, 3);
+
+    // 双方日主对比
+    const items = [
+      { k: '双方日主', v: `${hepan.person_a.name}（${hepan.person_a.day_master} · ${hepan.person_a.day_nayin}） × ${hepan.person_b.name}（${hepan.person_b.day_master} · ${hepan.person_b.day_nayin}）` },
+      { k: '灵魂磁场', v: hepan.day_gan_rel },
+      { k: '相处默契', v: hepan.day_zhi_rel },
+      { k: '五行互补', v: hepan.complement },
+      { k: '生肖参考', v: hepan.zodiac_rel },
+    ];
+
+    let y = 626;
+    ctx.textAlign = 'left';
+    items.forEach((it) => {
+      ctx.fillStyle = '#D4AF37';
+      ctx.font = 'bold 23px "Noto Serif SC", serif';
+      ctx.fillText(`✦ ${it.k}`, 72, y);
+      y += 36;
+      ctx.fillStyle = '#EDE6D6';
+      ctx.font = '22px "PingFang SC", sans-serif';
+      y = wrapText(ctx, it.v, 72, y, W - 144, 34, 2) + 20;
+    });
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#9E947E';
+    ctx.font = '21px sans-serif';
+    ctx.fillText(signature || '观星阁 · 五行算命大师 · 双人缘分合盘', W / 2, H - 64);
+  }
+
+  // 生成每日开运日签（750 x 1280）
+  function renderDailyCard(canvas, chart, daily, signature) {
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    drawBackground(ctx);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = '22px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillText('观 星 阁 · 每 日 开 运 日 签', W / 2, 102);
+
+    ctx.fillStyle = '#EDE6D6';
+    ctx.font = '24px "PingFang SC", sans-serif';
+    ctx.fillText(`${daily.date_solar}  ·  农历 ${daily.date_lunar}`, W / 2, 154);
+
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'bold 46px "Noto Serif SC", serif';
+    ctx.fillText(`${daily.day_gan_zhi}日  ·  ${daily.level}`, W / 2, 232);
+
+    ctx.fillStyle = '#52D1A0';
+    ctx.font = 'bold 92px "Noto Serif SC", serif';
+    ctx.fillText(`${daily.score}`, W / 2 - 22, 348);
+    ctx.fillStyle = '#C9BFA8';
+    ctx.font = '26px sans-serif';
+    ctx.fillText('/ 100 今日运势', W / 2 + 100, 342);
+
+    ctx.fillStyle = '#C9BFA8';
+    ctx.font = '22px "PingFang SC", sans-serif';
+    ctx.fillText(`${chart.name}（${chart.day_master}日主）  |  今日主星：${daily.day_shishen}`, W / 2, 404);
+
+    // 今日签语框
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.1)';
+    ctx.fillRect(68, 444, W - 136, 134);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+    ctx.strokeRect(68, 444, W - 136, 134);
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'italic 26px "Noto Serif SC", serif';
+    wrapText(ctx, `「 ${daily.quote} 」`, W / 2, 502, W - 180, 42, 2);
+
+    // 详情条目
+    const items = [
+      { k: '今日总评', v: daily.summary },
+      { k: '地支感应', v: daily.zhi_relation },
+      { k: '今日宜', v: (daily.suitable || []).join('  ·  ') },
+      { k: '今日忌', v: (daily.avoid || []).join('  ·  ') },
+      { k: '今日吉时', v: daily.lucky_hour },
+      { k: '开运穿搭色', v: daily.lucky_color },
+    ];
+    let y = 636;
+    ctx.textAlign = 'left';
+    items.forEach((it) => {
+      ctx.fillStyle = '#D4AF37';
+      ctx.font = 'bold 22px "Noto Serif SC", serif';
+      ctx.fillText(`✦ ${it.k}`, 74, y);
+      y += 34;
+      ctx.fillStyle = '#EDE6D6';
+      ctx.font = '22px "PingFang SC", sans-serif';
+      y = wrapText(ctx, it.v, 74, y, W - 148, 33, 2) + 18;
+    });
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#9E947E';
+    ctx.font = '21px sans-serif';
+    ctx.fillText(signature || '观星阁 · 五行算命大师 · 每日开运日签', W / 2, H - 64);
+  }
+
+  // 生成周易六十四卦古风卦象签（750 x 1280）
+  function renderDivinationCard(canvas, d, aiText, signature) {
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    drawBackground(ctx);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = '22px "Noto Serif SC", serif';
+    ctx.fillText('观 星 阁 · 梅 花 易 数 卦 象 签', W / 2, 102);
+
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'bold 46px "Noto Serif SC", serif';
+    ctx.fillText(`${d.main_hex.name}  之  ${d.changed_hex.name}`, W / 2, 188);
+
+    ctx.fillStyle = '#C9BFA8';
+    ctx.font = '22px "PingFang SC", sans-serif';
+    ctx.fillText(`${d.tendency}  |  ${d.moving_line_str}  |  ${d.divined_at}`, W / 2, 238);
+
+    // 所问之事
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.08)';
+    ctx.fillRect(68, 274, W - 136, 98);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.3)';
+    ctx.strokeRect(68, 274, W - 136, 98);
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = '23px "PingFang SC", sans-serif';
+    wrapText(ctx, `所问：${d.question}`, W / 2, 326, W - 176, 36, 2);
+
+    // 绘制本卦 / 互卦 / 变卦三组六爻
+    const hexes = [
+      { role: '本卦 · 现状', h: d.main_hex, showMove: true },
+      { role: '互卦 · 过程', h: d.mutual_hex, showMove: false },
+      { role: '变卦 · 结局', h: d.changed_hex, showMove: false },
+    ];
+    const boxW = 190;
+    const gap = 22;
+    const sx = (W - (boxW * 3 + gap * 2)) / 2;
+    const topY = 412;
+
+    hexes.forEach((item, idx) => {
+      const x = sx + idx * (boxW + gap);
+      ctx.fillStyle = idx === 0 ? 'rgba(212, 175, 55, 0.13)' : 'rgba(255,255,255,0.03)';
+      ctx.fillRect(x, topY, boxW, 290);
+      ctx.strokeStyle = idx === 0 ? '#D4AF37' : 'rgba(212, 175, 55, 0.25)';
+      ctx.strokeRect(x, topY, boxW, 290);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#9E947E';
+      ctx.font = '19px sans-serif';
+      ctx.fillText(item.role, x + boxW / 2, topY + 34);
+
+      ctx.fillStyle = '#F5E1A4';
+      ctx.font = 'bold 28px "Noto Serif SC", serif';
+      ctx.fillText(item.h.name, x + boxW / 2, topY + 76);
+
+      // 自上而下绘制 6 爻（索引 5 到 0）
+      for (let li = 5; li >= 0; li--) {
+        const y = topY + 104 + (5 - li) * 24;
+        const isYang = item.h.lines[li] === 1;
+        const isMove = item.showMove && d.moving_line === li + 1;
+        ctx.fillStyle = isMove ? '#F06A5A' : '#E5C675';
+        const lw = 126;
+        const lx = x + (boxW - lw) / 2;
+        if (isYang) {
+          ctx.fillRect(lx, y, lw, 11);
+        } else {
+          ctx.fillRect(lx, y, 54, 11);
+          ctx.fillRect(lx + 72, y, 54, 11);
+        }
+      }
+
+      ctx.fillStyle = '#C9BFA8';
+      ctx.font = '18px sans-serif';
+      ctx.fillText(`上${item.h.upper.name}${item.h.upper.elem} 下${item.h.lower.name}${item.h.lower.elem}`, x + boxW / 2, topY + 272);
+    });
+
+    // 体用与断语
+    const quote = extractQuote(aiText, d.ti_yong_rel);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = 'bold 23px "Noto Serif SC", serif';
+    ctx.fillText(`✦ 体用生克：体${d.ti_gua} × 用${d.yong_gua}`, 72, 766);
+
+    ctx.fillStyle = '#EDE6D6';
+    ctx.font = '22px "PingFang SC", sans-serif';
+    wrapText(ctx, d.ti_yong_rel, 72, 808, W - 144, 34, 2);
+
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.09)';
+    ctx.fillRect(68, 888, W - 136, 224);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+    ctx.strokeRect(68, 888, W - 136, 224);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'italic 26px "Noto Serif SC", serif';
+    wrapText(ctx, `「 ${quote} 」`, W / 2, 976, W - 180, 44, 3);
+
+    ctx.fillStyle = '#9E947E';
+    ctx.font = '21px sans-serif';
+    ctx.fillText(signature || '观星阁 · 五行算命大师 · 梅花易数', W / 2, H - 64);
+  }
+
+  // 生成观星灵签图（750 x 1280）
+  function renderLotCard(canvas, lot, question, aiText, signature) {
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    drawBackground(ctx);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = '22px "Noto Serif SC", serif';
+    ctx.fillText('观 星 阁 · 祈 福 灵 签', W / 2, 102);
+
+    // 上上签朱砂牌
+    ctx.fillStyle = '#B83226';
+    ctx.fillRect(W / 2 - 76, 134, 152, 48);
+    ctx.fillStyle = '#FCEBD1';
+    ctx.font = 'bold 26px "Noto Serif SC", serif';
+    ctx.fillText(lot.level, W / 2, 168);
+
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'bold 46px "Noto Serif SC", serif';
+    ctx.fillText(lot.title, W / 2, 250);
+
+    ctx.fillStyle = '#C9BFA8';
+    ctx.font = '22px "PingFang SC", sans-serif';
+    ctx.fillText(`典故：${lot.allusion}`, W / 2, 298);
+
+    // 四句签诗框
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.1)';
+    ctx.fillRect(68, 344, W - 136, 286);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.4)';
+    ctx.strokeRect(68, 344, W - 136, 286);
+
+    const poemLines = (lot.poem || '').split('\n');
+    ctx.fillStyle = '#FFF0BF';
+    ctx.font = 'bold 31px "Noto Serif SC", "Songti SC", serif';
+    let py = 430;
+    poemLines.forEach((ln) => {
+      ctx.fillText(ln, W / 2, py);
+      py += 64;
+    });
+
+    // 传统解曰与所问
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = 'bold 23px "Noto Serif SC", serif';
+    ctx.fillText('✦ 传统解曰', 74, 696);
+    ctx.fillStyle = '#EDE6D6';
+    ctx.font = '23px "PingFang SC", sans-serif';
+    wrapText(ctx, lot.classic, 74, 738, W - 148, 36, 2);
+
+    if (question) {
+      ctx.fillStyle = '#D4AF37';
+      ctx.font = 'bold 23px "Noto Serif SC", serif';
+      ctx.fillText('✦ 缘主所问', 74, 838);
+      ctx.fillStyle = '#C9BFA8';
+      ctx.font = '22px "PingFang SC", sans-serif';
+      wrapText(ctx, question, 74, 880, W - 148, 34, 2);
+    }
+
+    const quote = extractQuote(aiText, lot.classic);
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.08)';
+    ctx.fillRect(68, 964, W - 136, 160);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.28)';
+    ctx.strokeRect(68, 964, W - 136, 160);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'italic 24px "Noto Serif SC", serif';
+    wrapText(ctx, `「 ${quote} 」`, W / 2, 1030, W - 176, 38, 3);
+
+    ctx.fillStyle = '#9E947E';
+    ctx.font = '21px sans-serif';
+    ctx.fillText(signature || '观星阁 · 五行算命大师 · 观星灵签', W / 2, H - 64);
+  }
+
+  function isTableRowLine(line) {
+    return /^\|.*\|$/.test(line) && line.split('|').length >= 3;
+  }
+
+  function isTableSepLine(line) {
+    return /^\|[\s:-]+(\|[\s:-]+)+\|?$/.test(line);
+  }
+
+  function parseTableCells(line) {
+    return line
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split('|')
+      .map((c) => c.trim().replace(/\*\*(.+?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1'));
+  }
+
+  // 解析 Markdown 为可排版块（完整支持表格、行间空行容错表格、分割线、多级标题、引用、有序/无序列表）
+  function parseMdBlocks(md) {
+    const blocks = [];
+    const rawLines = (md || '').replace(/\r/g, '').split('\n');
+    let i = 0;
+
+    while (i < rawLines.length) {
+      const line = rawLines[i].trim();
+      if (!line) {
+        i++;
+        continue;
+      }
+
+      // 表格识别（容错：允许表格行之间夹杂空行）
+      if (isTableRowLine(line)) {
+        const tableLines = [];
+        let j = i;
+        while (j < rawLines.length) {
+          const cur = rawLines[j].trim();
+          if (cur === '') {
+            // 向前看下一个非空行，如果仍是表格行则跳过空行继续合并
+            let k = j + 1;
+            while (k < rawLines.length && rawLines[k].trim() === '') k++;
+            if (k < rawLines.length && isTableRowLine(rawLines[k].trim())) {
+              j = k;
+              continue;
+            }
+            break;
+          }
+          if (isTableRowLine(cur)) {
+            tableLines.push(cur);
+            j++;
+          } else {
+            break;
+          }
+        }
+
+        if (tableLines.length >= 2) {
+          const headers = parseTableCells(tableLines[0]);
+          const rows = [];
+          for (let r = 1; r < tableLines.length; r++) {
+            if (isTableSepLine(tableLines[r])) continue;
+            rows.push(parseTableCells(tableLines[r]));
+          }
+          blocks.push({ type: 'table', headers, rows });
+          i = j;
+          continue;
+        }
+      }
+
+      const clean = line
+        .replace(/\*\*(.+?)\*\*/g, '$1')
+        .replace(/\*(.+?)\*/g, '$1')
+        .replace(/`([^`]+)`/g, '$1');
+
+      if (/^[-*_]{3,}$/.test(clean)) {
+        blocks.push({ type: 'hr' });
+      } else if (clean.startsWith('#### ')) {
+        blocks.push({ type: 'h4', text: clean.slice(5).trim() });
+      } else if (clean.startsWith('### ')) {
+        blocks.push({ type: 'h3', text: clean.slice(4).trim() });
+      } else if (clean.startsWith('## ')) {
+        blocks.push({ type: 'h3', text: clean.slice(3).trim() });
+      } else if (clean.startsWith('# ')) {
+        blocks.push({ type: 'h3', text: clean.slice(2).trim() });
+      } else if (clean.startsWith('> ')) {
+        blocks.push({ type: 'quote', text: clean.slice(2).trim() });
+      } else if (clean.startsWith('- ') || clean.startsWith('* ') || clean.startsWith('• ')) {
+        blocks.push({ type: 'li', text: '• ' + clean.slice(2).trim() });
+      } else if (/^\d+\.\s+/.test(clean)) {
+        blocks.push({ type: 'li', text: clean });
+      } else {
+        blocks.push({ type: 'p', text: clean });
+      }
+      i++;
+    }
+    return blocks;
+  }
+
+  function splitLines(ctx, text, maxWidth) {
+    const chars = Array.from(text || '');
+    const res = [];
+    let line = '';
+    for (let i = 0; i < chars.length; i++) {
+      const test = line + chars[i];
+      if (ctx.measureText(test).width > maxWidth && line !== '') {
+        res.push(line);
+        line = chars[i];
+      } else {
+        line = test;
+      }
+    }
+    if (line) res.push(line);
+    return res.length ? res : [''];
+  }
+
+  // 智能计算表格列宽（短列如“大运/年龄”占小宽，长描述列占大宽）
+  function computeColWidths(headers, rows, totalW) {
+    const colCount = headers.length;
+    if (colCount <= 0) return [];
+    const weights = new Array(colCount).fill(1);
+    for (let c = 0; c < colCount; c++) {
+      let maxLen = Array.from(headers[c] || '').length;
+      for (const row of rows) {
+        const len = Array.from(row[c] || '').length;
+        if (len > maxLen) maxLen = len;
+      }
+      weights[c] = Math.min(28, Math.max(4, maxLen));
+    }
+    const sum = weights.reduce((a, b) => a + b, 0);
+    return weights.map((w) => Math.max(88, Math.floor((w / sum) * totalW)));
+  }
+
+  // 生成大师深度解读 / 追问问答自适应长图 PNG
+  function renderReadingPoster(canvas, meta, aiText, signature) {
+    canvas.width = W;
+    const ctx = canvas.getContext('2d');
+    const blocks = parseMdBlocks(aiText);
+
+    // 第一遍：精确预排版测量总高度
+    const contentX = 60;
+    const contentW = W - 120;
+    const headerH = 296;
+    let cursorY = headerH + 20;
+    const laidOut = [];
+
+    for (const b of blocks) {
+      if (b.type === 'hr') {
+        cursorY += 10;
+        laidOut.push({ type: 'hr', y: cursorY });
+        cursorY += 20;
+      } else if (b.type === 'h3') {
+        cursorY += 18;
+        ctx.font = 'bold 26px "Noto Serif SC", "Songti SC", serif';
+        const lines = splitLines(ctx, b.text, contentW);
+        laidOut.push({ type: 'h3', lines, y: cursorY });
+        cursorY += lines.length * 38 + 16;
+      } else if (b.type === 'h4') {
+        cursorY += 12;
+        ctx.font = 'bold 23px "Noto Serif SC", "Songti SC", serif';
+        const lines = splitLines(ctx, b.text, contentW);
+        laidOut.push({ type: 'h4', lines, y: cursorY });
+        cursorY += lines.length * 34 + 10;
+      } else if (b.type === 'quote') {
+        cursorY += 6;
+        ctx.font = 'italic 22px "Noto Serif SC", "Songti SC", serif';
+        const lines = splitLines(ctx, b.text, contentW - 44);
+        const boxH = lines.length * 35 + 24;
+        laidOut.push({ type: 'quote', lines, y: cursorY, boxH });
+        cursorY += boxH + 16;
+      } else if (b.type === 'table') {
+        cursorY += 8;
+        const colWidths = computeColWidths(b.headers, b.rows, contentW);
+        // 微调最后一列对齐总宽
+        const usedW = colWidths.reduce((a, c) => a + c, 0);
+        if (colWidths.length > 0) colWidths[colWidths.length - 1] += contentW - usedW;
+
+        ctx.font = 'bold 19px "Noto Serif SC", sans-serif';
+        const headerCells = b.headers.map((h, ci) => splitLines(ctx, h, colWidths[ci] - 18));
+        const headerRowH = Math.max(...headerCells.map((ls) => ls.length)) * 28 + 20;
+
+        ctx.font = '19px "PingFang SC", "Microsoft YaHei", sans-serif';
+        const bodyRows = b.rows.map((row) => {
+          const cells = b.headers.map((_, ci) => splitLines(ctx, row[ci] || '', colWidths[ci] - 18));
+          const rowH = Math.max(...cells.map((ls) => ls.length)) * 28 + 18;
+          return { cells, rowH };
+        });
+
+        const tableH = headerRowH + bodyRows.reduce((acc, r) => acc + r.rowH, 0);
+        laidOut.push({ type: 'table', y: cursorY, colWidths, headerCells, headerRowH, bodyRows, tableH });
+        cursorY += tableH + 18;
+      } else if (b.type === 'li') {
+        ctx.font = '21px "PingFang SC", "Microsoft YaHei", sans-serif';
+        const lines = splitLines(ctx, b.text, contentW - 14);
+        laidOut.push({ type: 'li', lines, y: cursorY });
+        cursorY += lines.length * 34 + 10;
+      } else {
+        ctx.font = '21px "PingFang SC", "Microsoft YaHei", sans-serif';
+        const lines = splitLines(ctx, b.text, contentW);
+        laidOut.push({ type: 'p', lines, y: cursorY });
+        cursorY += lines.length * 35 + 14;
+      }
+    }
+
+    const totalH = Math.max(960, Math.min(12000, cursorY + 130));
+    canvas.height = totalH;
+
+    // 第二遍：绘制整幅新中式暗黑鎏金长卷
+    const bg = ctx.createLinearGradient(0, 0, 0, totalH);
+    bg.addColorStop(0, '#121520');
+    bg.addColorStop(0.5, '#090A10');
+    bg.addColorStop(1, '#141118');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, totalH);
+
+    // 外双金框
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(24, 24, W - 48, totalH - 48);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.2)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(36, 36, W - 72, totalH - 72);
+
+    // 右上角朱砂印章
+    const stampTop = meta.stampTop || '精';
+    const stampBot = meta.stampBot || '批';
+    ctx.save();
+    ctx.fillStyle = '#B83226';
+    ctx.fillRect(W - 112, 58, 48, 82);
+    ctx.strokeStyle = '#F5E1A4';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(W - 108, 62, 40, 74);
+    ctx.fillStyle = '#FCEBD1';
+    ctx.font = 'bold 23px "Noto Serif SC", "Songti SC", serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(stampTop, W - 88, 92);
+    ctx.fillText(stampBot, W - 88, 123);
+    ctx.restore();
+
+    // 抬头与命盘摘要卡
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = '21px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillText(meta.banner || '观 星 阁 · 大 师 深 度 精 批 长 卷', W / 2, 90);
+
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'bold 34px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillText(meta.title || '五行命理深度解读', W / 2, 150);
+
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.08)';
+    ctx.fillRect(contentX, 180, contentW, 92);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.28)';
+    ctx.strokeRect(contentX, 180, contentW, 92);
+
+    ctx.fillStyle = '#EDE6D6';
+    ctx.font = '20px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(meta.line1 || '', W / 2, 216);
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = '19px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(meta.line2 || '', W / 2, 252);
+
+    // 渲染正文块
+    ctx.textAlign = 'left';
+    for (const item of laidOut) {
+      if (item.type === 'hr') {
+        const grad = ctx.createLinearGradient(contentX, item.y, W - contentX, item.y);
+        grad.addColorStop(0, 'transparent');
+        grad.addColorStop(0.5, 'rgba(212, 175, 55, 0.45)');
+        grad.addColorStop(1, 'transparent');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(contentX, item.y + 8);
+        ctx.lineTo(W - contentX, item.y + 8);
+        ctx.stroke();
+      } else if (item.type === 'h3') {
+        ctx.fillStyle = '#F5E1A4';
+        ctx.font = 'bold 26px "Noto Serif SC", "Songti SC", serif';
+        let y = item.y + 24;
+        for (const ln of item.lines) {
+          ctx.fillText(ln, contentX, y);
+          y += 38;
+        }
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(contentX, y - 24);
+        ctx.lineTo(W - contentX, y - 24);
+        ctx.stroke();
+      } else if (item.type === 'h4') {
+        ctx.fillStyle = '#D4AF37';
+        ctx.font = 'bold 23px "Noto Serif SC", "Songti SC", serif';
+        let y = item.y + 22;
+        for (const ln of item.lines) {
+          ctx.fillText(ln, contentX, y);
+          y += 34;
+        }
+      } else if (item.type === 'quote') {
+        ctx.fillStyle = 'rgba(212, 175, 55, 0.09)';
+        ctx.fillRect(contentX, item.y, contentW, item.boxH);
+        ctx.fillStyle = '#D4AF37';
+        ctx.fillRect(contentX, item.y, 5, item.boxH);
+        ctx.fillStyle = '#F5E1A4';
+        ctx.font = 'italic 22px "Noto Serif SC", "Songti SC", serif';
+        let y = item.y + 32;
+        for (const ln of item.lines) {
+          ctx.fillText(ln, contentX + 20, y);
+          y += 35;
+        }
+      } else if (item.type === 'table') {
+        let ty = item.y;
+        // 外框
+        ctx.fillStyle = 'rgba(10, 12, 18, 0.72)';
+        ctx.fillRect(contentX, ty, contentW, item.tableH);
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.32)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(contentX, ty, contentW, item.tableH);
+
+        // 表头背景与文字
+        ctx.fillStyle = 'rgba(212, 175, 55, 0.16)';
+        ctx.fillRect(contentX, ty, contentW, item.headerRowH);
+        ctx.fillStyle = '#F5E1A4';
+        ctx.font = 'bold 19px "Noto Serif SC", sans-serif';
+        let cx = contentX;
+        item.headerCells.forEach((lines, ci) => {
+          let ly = ty + 26;
+          lines.forEach((ln) => {
+            ctx.fillText(ln, cx + 9, ly);
+            ly += 28;
+          });
+          cx += item.colWidths[ci];
+        });
+        ty += item.headerRowH;
+
+        // 数据行
+        item.bodyRows.forEach((row, ri) => {
+          if (ri % 2 === 1) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
+            ctx.fillRect(contentX, ty, contentW, row.rowH);
+          }
+          ctx.strokeStyle = 'rgba(212, 175, 55, 0.14)';
+          ctx.beginPath();
+          ctx.moveTo(contentX, ty);
+          ctx.lineTo(contentX + contentW, ty);
+          ctx.stroke();
+
+          ctx.fillStyle = '#E5DEC9';
+          ctx.font = '19px "PingFang SC", "Microsoft YaHei", sans-serif';
+          let rx = contentX;
+          row.cells.forEach((lines, ci) => {
+            let ly = ty + 26;
+            lines.forEach((ln) => {
+              ctx.fillText(ln, rx + 9, ly);
+              ly += 28;
+            });
+            rx += item.colWidths[ci];
+          });
+          ty += row.rowH;
+        });
+
+        // 竖向分隔线
+        let vx = contentX;
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.14)';
+        for (let ci = 0; ci < item.colWidths.length - 1; ci++) {
+          vx += item.colWidths[ci];
+          ctx.beginPath();
+          ctx.moveTo(vx, item.y);
+          ctx.lineTo(vx, item.y + item.tableH);
+          ctx.stroke();
+        }
+      } else if (item.type === 'li') {
+        ctx.fillStyle = '#E5DEC9';
+        ctx.font = '21px "PingFang SC", "Microsoft YaHei", sans-serif';
+        let y = item.y + 23;
+        for (const ln of item.lines) {
+          ctx.fillText(ln, contentX + 10, y);
+          y += 34;
+        }
+      } else {
+        ctx.fillStyle = '#DED6C3';
+        ctx.font = '21px "PingFang SC", "Microsoft YaHei", sans-serif';
+        let y = item.y + 23;
+        for (const ln of item.lines) {
+          ctx.fillText(ln, contentX, y);
+          y += 35;
+        }
+      }
+    }
+
+    // 底部署名
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.22)';
+    ctx.beginPath();
+    ctx.moveTo(contentX, totalH - 96);
+    ctx.lineTo(W - contentX, totalH - 96);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#B8AE98';
+    ctx.font = '20px "PingFang SC", sans-serif';
+    ctx.fillText(signature || '观星阁 · 五行算命大师 · 仅供传统文化交流参考', W / 2, totalH - 58);
+  }
+
+  return { renderPersonal, renderHepan, renderDailyCard, renderDivinationCard, renderLotCard, renderReadingPoster };
+})();

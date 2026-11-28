@@ -1,0 +1,90 @@
+package config
+
+import (
+	"bufio"
+	"os"
+	"strings"
+)
+
+// Config 应用运行配置
+type Config struct {
+	Port          string
+	LLMBaseURL    string
+	LLMAPIKey     string
+	LLMModel      string
+	LLMProxy      string
+	DBPath        string
+	AdminPassword string
+}
+
+// Load 优先加载环境变量，同时兼容读取当前目录的 .env 文件
+func Load() *Config {
+	loadDotEnv(".env")
+
+	port := strings.TrimSpace(os.Getenv("PORT"))
+	if port == "" {
+		port = "1901"
+	}
+
+	baseURL := strings.TrimSpace(os.Getenv("LLM_BASE_URL"))
+	if baseURL == "" {
+		baseURL = "https://api.deepseek.com/v1"
+	}
+	baseURL = strings.TrimRight(baseURL, "/")
+
+	model := strings.TrimSpace(os.Getenv("LLM_MODEL"))
+	if model == "" {
+		model = "deepseek-chat"
+	}
+
+	dbPath := strings.TrimSpace(os.Getenv("DB_PATH"))
+	if dbPath == "" {
+		dbPath = "data/fortune.db"
+	}
+
+	adminPwd := strings.TrimSpace(os.Getenv("ADMIN_PASSWORD"))
+	if adminPwd == "" {
+		adminPwd = "admin1901"
+	}
+
+	return &Config{
+		Port:          port,
+		LLMBaseURL:    baseURL,
+		LLMAPIKey:     strings.TrimSpace(os.Getenv("LLM_API_KEY")),
+		LLMModel:      model,
+		LLMProxy:      strings.TrimSpace(os.Getenv("LLM_PROXY")),
+		DBPath:        dbPath,
+		AdminPassword: adminPwd,
+	}
+}
+
+// IsLLMReady 检查大模型 API Key 是否已配置
+func (c *Config) IsLLMReady() bool {
+	return c.LLMAPIKey != ""
+}
+
+func loadDotEnv(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		idx := strings.IndexByte(line, '=')
+		if idx <= 0 {
+			continue
+		}
+		key := strings.TrimSpace(line[:idx])
+		val := strings.TrimSpace(line[idx+1:])
+		val = strings.Trim(val, `"'`)
+		if key != "" && os.Getenv(key) == "" {
+			_ = os.Setenv(key, val)
+		}
+	}
+}

@@ -1,0 +1,1478 @@
+(function () {
+  const HISTORY_KEY = 'gx_bazi_history_v1';
+
+  const HOURS = [
+    { val: -1, label: '我不知道（时辰不详 · 三柱推演）' },
+    { val: 0, label: '早子时 (00:00 - 00:59)' },
+    { val: 2, label: '丑时 (01:00 - 02:59)' },
+    { val: 4, label: '寅时 (03:00 - 04:59)' },
+    { val: 6, label: '卯时 (05:00 - 06:59)' },
+    { val: 8, label: '辰时 (07:00 - 08:59)' },
+    { val: 10, label: '巳时 (09:00 - 10:59)' },
+    { val: 12, label: '午时 (11:00 - 12:59)' },
+    { val: 14, label: '未时 (13:00 - 14:59)' },
+    { val: 16, label: '申时 (15:00 - 16:59)' },
+    { val: 18, label: '酉时 (17:00 - 18:59)' },
+    { val: 20, label: '戌时 (19:00 - 20:59)' },
+    { val: 22, label: '亥时 (21:00 - 22:59)' },
+    { val: 23, label: '晚子时 (23:00 - 23:59)' },
+  ];
+
+  const state = {
+    mode: 'personal',
+    lastPersonalReq: null,
+    currentChart: null,
+    currentDaily: null,
+    currentHepan: null,
+    currentDivination: null,
+    currentLot: null,
+    currentLotQuestion: '',
+    currentContext: '',
+    aiText: '',
+    namingText: '',
+    chatHistory: [],
+    qaPairs: [],
+    streaming: false,
+    timerId: null,
+    startedAt: 0,
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function initDateSelectors(prefix, defYear, defMonth, defDay, defHour) {
+    const ySel = $(`${prefix}-year`);
+    const mSel = $(`${prefix}-month`);
+    const dSel = $(`${prefix}-day`);
+    const hSel = $(`${prefix}-hour`);
+
+    for (let y = 2026; y >= 1940; y--) {
+      const opt = document.createElement('option');
+      opt.value = y;
+      opt.textContent = `${y}年`;
+      if (y === defYear) opt.selected = true;
+      ySel.appendChild(opt);
+    }
+    for (let m = 1; m <= 12; m++) {
+      const opt = document.createElement('option');
+      opt.value = m;
+      opt.textContent = `${m}月`;
+      if (m === defMonth) opt.selected = true;
+      mSel.appendChild(opt);
+    }
+    for (let d = 1; d <= 31; d++) {
+      const opt = document.createElement('option');
+      opt.value = d;
+      opt.textContent = `${d}日`;
+      if (d === defDay) opt.selected = true;
+      dSel.appendChild(opt);
+    }
+    HOURS.forEach((h) => {
+      const opt = document.createElement('option');
+      opt.value = h.val;
+      opt.textContent = h.label;
+      if (h.val === defHour) opt.selected = true;
+      hSel.appendChild(opt);
+    });
+  }
+
+  function setGroupValue(groupName, val) {
+    const group = document.querySelector(`.segmented[data-group="${groupName}"]`);
+    if (!group) return;
+    group.querySelectorAll('.seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.value === val);
+    });
+    if (groupName === 'p-cal') {
+      $('p-leap-wrap').classList.toggle('hidden', val !== 'lunar');
+    }
+  }
+
+  function getGroupValue(groupName) {
+    const active = document.querySelector(`.segmented[data-group="${groupName}"] .seg-btn.active`);
+    return active ? active.dataset.value : '';
+  }
+
+  function getPillValue(containerId) {
+    const active = document.querySelector(`#${containerId} .pill.active`);
+    return active ? active.dataset.value : '';
+  }
+
+  // --- 一句话智能填表解析 ---
+  function mapHourToSelectVal(h) {
+    if (h === 23) return 23;
+    if (h === 0) return 0;
+    const idx = Math.floor((h + 1) / 2) % 12;
+    const vals = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22];
+    return vals[idx];
+  }
+
+  function parseSmartBirthText(raw) {
+    const text = (raw || '').trim();
+    if (!text) return { ok: false, msg: '请先粘贴或输入包含出生日期的一句话' };
+
+    const res = {};
+    // 性别
+    if (/(女|坤造|姑娘|小姐|女生)/.test(text)) res.gender = 'female';
+    else if (/(男|乾造|先生|男生)/.test(text)) res.gender = 'male';
+
+    // 公农历与闰月
+    if (/(农历|阴历|旧历)/.test(text)) res.cal = 'lunar';
+    else if (/(公历|阳历|新历)/.test(text)) res.cal = 'solar';
+    res.isLeap = /闰/.test(text);
+
+    // 年月日
+    let m = text.match(/(\d{4})\s*[年\-/.]\s*(\d{1,2})\s*[月\-/.]\s*(\d{1,2})\s*日?/);
+    if (!m) {
+      m = text.match(/(\d{4})\s+(\d{1,2})\s+(\d{1,2})/);
+    }
+    if (m) {
+      const y = parseInt(m[1], 10);
+      const mo = parseInt(m[2], 10);
+      const d = parseInt(m[3], 10);
+      if (y >= 1940 && y <= 2026) res.year = y;
+      if (mo >= 1 && mo <= 12) res.month = mo;
+      if (d >= 1 && d <= 31) res.day = d;
+    }
+
+    // 时辰（支持“不知道/不详”、十二地支、数字小时）
+    if (/(不知道|不详|忘了|不清楚)/.test(text)) {
+      res.hour = -1;
+    }
+    const shichenMap = {
+      '早子': 0, '晚子': 23, '子时': 0, '丑时': 2, '寅时': 4, '卯时': 6,
+      '辰时': 8, '巳时': 10, '午时': 12, '未时': 14, '申时': 16, '酉时': 18,
+      '戌时': 20, '亥时': 22,
+    };
+    if (res.hour === undefined) {
+      for (const [k, v] of Object.entries(shichenMap)) {
+        if (text.includes(k)) {
+          res.hour = v;
+          break;
+        }
+      }
+    }
+    if (res.hour === undefined) {
+      const hm = text.match(/(凌晨|早上|上午|中午|下午|傍晚|晚上|夜里)?\s*(\d{1,2})\s*(?:点|时|:|：)/);
+      if (hm) {
+        let h = parseInt(hm[2], 10);
+        const period = hm[1] || '';
+        if ((period === '下午' || period === '傍晚' || period === '晚上' || period === '夜里') && h >= 1 && h <= 11) {
+          h += 12;
+        } else if (period === '中午' && h >= 1 && h <= 4) {
+          h += 12;
+        } else if (period === '凌晨' && h === 12) {
+          h = 0;
+        }
+        if (h >= 0 && h <= 23) res.hour = mapHourToSelectVal(h);
+      }
+    }
+
+    // 尝试提取姓名（去除日期、数字、关键词后剩余的 2-4 位纯中文）
+    const stripped = text
+      .replace(/\d{4}\s*[年\-/.]\s*\d{1,2}\s*[月\-/.]\s*\d{1,2}\s*日?/g, ' ')
+      .replace(/(凌晨|早上|上午|中午|下午|傍晚|晚上|夜里)?\s*\d{1,2}\s*(?:点|时|:|：)\s*\d{0,2}\s*分?/g, ' ')
+      .replace(/(农历|阴历|旧历|公历|阳历|新历|闰月|闰|乾造|坤造|女生|男生|女|男|早子|晚子|[子丑寅卯辰巳午未申酉戌亥]时|出生|生辰|帮测|姓名|名字)/g, ' ');
+    const nameMatch = stripped.match(/[\u4e00-\u9fa5]{2,4}/);
+    if (nameMatch) res.name = nameMatch[0];
+
+    if (!res.year && !res.gender && res.hour === undefined) {
+      return { ok: false, msg: '未识别出有效生辰，请尝试如：女 1998年农历8月16 早上10点 张敏' };
+    }
+
+    if (res.name) $('p-name').value = res.name;
+    if (res.gender) setGroupValue('p-gender', res.gender);
+    if (res.cal) setGroupValue('p-cal', res.cal);
+    if (res.cal === 'lunar') $('p-leap').checked = !!res.isLeap;
+    if (res.year) $('p-year').value = String(res.year);
+    if (res.month) $('p-month').value = String(res.month);
+    if (res.day) $('p-day').value = String(res.day);
+    if (res.hour !== undefined) $('p-hour').value = String(res.hour);
+
+    const summary = [
+      res.name ? `姓名:${res.name}` : '',
+      res.gender ? (res.gender === 'female' ? '女' : '男') : '',
+      res.cal ? (res.cal === 'lunar' ? '农历' : '公历') : '',
+      res.year ? `${res.year}-${res.month}-${res.day}` : '',
+      res.hour !== undefined ? (res.hour < 0 ? '时辰不详' : `${res.hour}时档`) : '',
+    ].filter(Boolean).join(' · ');
+
+    return { ok: true, msg: `已自动填入：${summary}` };
+  }
+
+  // --- 历史命盘本地存档 ---
+  function loadHistory() {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      const arr = JSON.parse(raw || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveHistoryItem(req, chart) {
+    const list = loadHistory();
+    const id = `${req.calendar_type}_${req.year}_${req.month}_${req.day}_${req.hour}_${req.gender}_${req.name || ''}`;
+    const item = {
+      id,
+      req,
+      label: `${chart.name} · ${chart.gender} · ${req.year}.${req.month}.${req.day}`,
+      dayMaster: chart.day_master,
+      ts: Date.now(),
+    };
+    const filtered = list.filter((x) => x.id !== id);
+    filtered.unshift(item);
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(filtered.slice(0, 20)));
+    } catch (_) {}
+    renderHistoryBar();
+  }
+
+  function renderHistoryBar() {
+    const list = loadHistory();
+    const bar = $('history-bar');
+    const wrap = $('history-list');
+    if (!list.length) {
+      bar.classList.add('hidden');
+      return;
+    }
+    bar.classList.remove('hidden');
+    wrap.innerHTML = '';
+    list.forEach((item) => {
+      const chip = document.createElement('div');
+      chip.className = 'history-chip';
+      const txt = document.createElement('span');
+      txt.textContent = `${item.label} (${item.dayMaster})`;
+      txt.addEventListener('click', () => {
+        const r = item.req;
+        $('p-name').value = r.name || '';
+        setGroupValue('p-gender', r.gender || 'female');
+        setGroupValue('p-cal', r.calendar_type || 'solar');
+        $('p-leap').checked = !!r.is_leap_month;
+        $('p-year').value = String(r.year);
+        $('p-month').value = String(r.month);
+        $('p-day').value = String(r.day);
+        $('p-hour').value = String(r.hour);
+      });
+      const del = document.createElement('span');
+      del.className = 'history-del';
+      del.textContent = '×';
+      del.title = '删除此条记录';
+      del.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const next = loadHistory().filter((x) => x.id !== item.id);
+        try { localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); } catch (_) {}
+        renderHistoryBar();
+      });
+      chip.appendChild(txt);
+      chip.appendChild(del);
+      wrap.appendChild(chip);
+    });
+  }
+
+  // --- 一键复制纯文本（兼容手机与非 HTTPS 环境）---
+  async function copyPlainText(text, btnEl) {
+    if (!text) return;
+    const clean = text.replace(/\r/g, '').trim();
+    let ok = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(clean);
+        ok = true;
+      }
+    } catch (_) {}
+    if (!ok) {
+      const ta = document.createElement('textarea');
+      ta.value = clean;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand('copy'); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+    if (btnEl) {
+      const origin = btnEl.textContent;
+      btnEl.textContent = ok ? '已复制 ✓' : '复制失败';
+      setTimeout(() => { btnEl.textContent = origin; }, 1600);
+    }
+  }
+
+  function bindControls() {
+    // 模式切换（四大术数）
+    document.querySelectorAll('.mode-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-tab').forEach((b) => {
+          b.classList.remove('active');
+          b.setAttribute('aria-selected', 'false');
+        });
+        btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
+        state.mode = btn.dataset.mode;
+        $('panel-personal').classList.toggle('hidden', state.mode !== 'personal');
+        $('panel-hepan').classList.toggle('hidden', state.mode !== 'hepan');
+        $('panel-divination').classList.toggle('hidden', state.mode !== 'divination');
+        $('panel-lot').classList.toggle('hidden', state.mode !== 'lot');
+        const hasRes =
+          (state.mode === 'personal' && state.currentChart) ||
+          (state.mode === 'hepan' && state.currentHepan) ||
+          (state.mode === 'divination' && state.currentDivination) ||
+          (state.mode === 'lot' && state.currentLot);
+        $('result-area').classList.toggle('hidden', !hasRes);
+      });
+    });
+
+    // 分段按钮
+    document.querySelectorAll('.segmented').forEach((group) => {
+      group.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          group.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          if (group.dataset.group === 'p-cal') {
+            $('p-leap-wrap').classList.toggle('hidden', btn.dataset.value !== 'lunar');
+          }
+          if (group.dataset.group === 'd-mode') {
+            $('d-numbers-wrap').classList.toggle('hidden', btn.dataset.value !== 'number');
+          }
+        });
+      });
+    });
+
+    // 胶囊选择
+    document.querySelectorAll('.pill-group').forEach((group) => {
+      group.querySelectorAll('.pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          group.querySelectorAll('.pill').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+      });
+    });
+
+    // 智能填表
+    $('btn-smart-parse').addEventListener('click', () => {
+      const r = parseSmartBirthText($('smart-input').value);
+      const tip = $('smart-parse-tip');
+      tip.textContent = r.msg;
+      tip.classList.remove('hidden', 'warn');
+      if (!r.ok) tip.classList.add('warn');
+    });
+
+    // 清空历史
+    $('btn-clear-history').addEventListener('click', () => {
+      try { localStorage.removeItem(HISTORY_KEY); } catch (_) {}
+      renderHistoryBar();
+    });
+
+    $('btn-personal-submit').addEventListener('click', runPersonalReading);
+    $('btn-hepan-submit').addEventListener('click', runHepanReading);
+    $('btn-divination-submit').addEventListener('click', runDivinationCast);
+    $('btn-lot-submit').addEventListener('click', runLotDraw);
+    $('btn-run-naming').addEventListener('click', runNamingReading);
+
+    // 复制文本
+    $('btn-copy-reading').addEventListener('click', () => copyPlainText(state.aiText, $('btn-copy-reading')));
+    $('btn-copy-naming').addEventListener('click', () => copyPlainText(state.namingText, $('btn-copy-naming')));
+
+    // 追问
+    $('chat-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = $('chat-input').value.trim();
+      if (!q || state.streaming) return;
+      $('chat-input').value = '';
+      sendFollowup(q);
+    });
+
+    // 分享弹窗
+    $('btn-open-share').addEventListener('click', () => openShareModal('personal'));
+    $('btn-open-hepan-share').addEventListener('click', () => openShareModal('hepan'));
+    $('btn-export-daily').addEventListener('click', () => openShareModal('daily'));
+    $('btn-export-divination').addEventListener('click', () => openShareModal('divination'));
+    $('btn-export-lot').addEventListener('click', () => openShareModal('lot'));
+    $('btn-export-reading').addEventListener('click', () => openShareModal('reading'));
+    $('btn-export-naming').addEventListener('click', () => openShareModal('naming'));
+    $('btn-export-chat-all').addEventListener('click', () => openShareModal('chat_all'));
+    $('btn-close-modal').addEventListener('click', closeShareModal);
+    $('modal-backdrop').addEventListener('click', closeShareModal);
+    $('btn-refresh-card').addEventListener('click', renderCurrentShareCard);
+    $('btn-download-card').addEventListener('click', () => {
+      const canvas = $('share-canvas');
+      const link = document.createElement('a');
+      link.download = buildExportFilename(currentShareType);
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    });
+  }
+
+  // --- 完整安全 Markdown 渲染器（支持表格与行间空行容错、分割线、多级标题、引用、有序/无序列表）---
+  function isMdTableRow(line) {
+    return /^\|.*\|$/.test(line) && line.split('|').length >= 3;
+  }
+
+  function isMdTableSep(line) {
+    return /^\|[\s:-]+(\|[\s:-]+)+\|?$/.test(line);
+  }
+
+  function splitMdCells(line) {
+    return line
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split('|')
+      .map((c) => inlineFmt(c.trim()));
+  }
+
+  function renderMarkdown(md) {
+    if (!md) return '';
+    const esc = md
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    const lines = esc.replace(/\r/g, '').split('\n');
+    let html = '';
+    let listType = '';
+    const closeList = () => {
+      if (listType) {
+        html += `</${listType}>`;
+        listType = '';
+      }
+    };
+
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i].trim();
+      if (!line) {
+        closeList();
+        i++;
+        continue;
+      }
+
+      if (isMdTableRow(line)) {
+        const tableLines = [];
+        let j = i;
+        while (j < lines.length) {
+          const cur = lines[j].trim();
+          if (cur === '') {
+            let k = j + 1;
+            while (k < lines.length && lines[k].trim() === '') k++;
+            if (k < lines.length && isMdTableRow(lines[k].trim())) {
+              j = k;
+              continue;
+            }
+            break;
+          }
+          if (isMdTableRow(cur)) {
+            tableLines.push(cur);
+            j++;
+          } else {
+            break;
+          }
+        }
+        if (tableLines.length >= 2) {
+          closeList();
+          const headers = splitMdCells(tableLines[0]);
+          const thead = '<thead><tr>' + headers.map((h) => `<th>${h}</th>`).join('') + '</tr></thead>';
+          let tbody = '<tbody>';
+          for (let r = 1; r < tableLines.length; r++) {
+            if (isMdTableSep(tableLines[r])) continue;
+            const cells = splitMdCells(tableLines[r]);
+            tbody += '<tr>' + headers.map((_, ci) => `<td>${cells[ci] || ''}</td>`).join('') + '</tr>';
+          }
+          tbody += '</tbody>';
+          html += `<div class="md-table-wrap"><table class="md-table">${thead}${tbody}</table></div>`;
+          i = j;
+          continue;
+        }
+      }
+
+      if (/^[-*_]{3,}$/.test(line)) {
+        closeList();
+        html += '<hr />';
+      } else if (line.startsWith('#### ')) {
+        closeList();
+        html += `<h4>${inlineFmt(line.slice(5))}</h4>`;
+      } else if (line.startsWith('### ')) {
+        closeList();
+        html += `<h3>${inlineFmt(line.slice(4))}</h3>`;
+      } else if (line.startsWith('## ')) {
+        closeList();
+        html += `<h3>${inlineFmt(line.slice(3))}</h3>`;
+      } else if (line.startsWith('# ')) {
+        closeList();
+        html += `<h3>${inlineFmt(line.slice(2))}</h3>`;
+      } else if (line.startsWith('&gt; ')) {
+        closeList();
+        html += `<blockquote>${inlineFmt(line.slice(5))}</blockquote>`;
+      } else if (line.startsWith('- ') || line.startsWith('* ') || line.startsWith('• ')) {
+        if (listType !== 'ul') { closeList(); html += '<ul>'; listType = 'ul'; }
+        html += `<li>${inlineFmt(line.slice(2))}</li>`;
+      } else if (/^\d+\.\s+/.test(line)) {
+        if (listType !== 'ol') { closeList(); html += '<ol>'; listType = 'ol'; }
+        html += `<li>${inlineFmt(line.replace(/^\d+\.\s+/, ''))}</li>`;
+      } else {
+        closeList();
+        html += `<p>${inlineFmt(line)}</p>`;
+      }
+      i++;
+    }
+    closeList();
+    return html;
+  }
+
+  function inlineFmt(str) {
+    return str
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>');
+  }
+
+  // 通用 POST SSE 读取器
+  async function fetchSSE(url, payload, handlers) {
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    if (!resp.ok) {
+      let msg = `请求失败 (${resp.status})`;
+      try {
+        const j = await resp.json();
+        if (j.error) msg = j.error;
+      } catch (_) {}
+      throw new Error(msg);
+    }
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop() || '';
+
+      for (const block of parts) {
+        let evName = 'message';
+        let dataStr = '';
+        for (const line of block.split('\n')) {
+          if (line.startsWith('event:')) evName = line.slice(6).trim();
+          if (line.startsWith('data:')) dataStr += line.slice(5).trim();
+        }
+        if (!dataStr) continue;
+        let parsed = dataStr;
+        try { parsed = JSON.parse(dataStr); } catch (_) {}
+        if (handlers[evName]) handlers[evName](parsed);
+      }
+    }
+  }
+
+  function hideAllSummaryCards() {
+    $('personal-chart-card').classList.add('hidden');
+    $('daily-card').classList.add('hidden');
+    $('naming-card').classList.add('hidden');
+    $('hepan-chart-card').classList.add('hidden');
+    $('divination-card').classList.add('hidden');
+    $('lot-card').classList.add('hidden');
+  }
+
+  function renderPersonalChart(chart, daily) {
+    hideAllSummaryCards();
+    $('personal-chart-card').classList.remove('hidden');
+    $('naming-card').classList.remove('hidden');
+
+    $('chart-title').textContent = `${chart.name} 的专属八字命盘`;
+    $('chart-meta').textContent = `${chart.gender}命 · 属${chart.zodiac} · 公历 ${chart.solar_date} · 农历 ${chart.lunar_date}`;
+
+    $('daymaster-banner').innerHTML = `
+      <div>
+        <div class="dm-main">${chart.day_master}日主 · ${chart.day_nayin}</div>
+        <div class="dm-desc">${chart.day_master_desc}</div>
+      </div>
+      <div class="dm-tags">
+        <span class="dm-tag">${chart.month_season}</span>
+        <span class="dm-tag">${chart.strength}</span>
+        <span class="dm-tag">喜用：${chart.favorable.join('、')}</span>
+      </div>
+    `;
+
+    $('pillars-grid').innerHTML = chart.pillars
+      .map((p, idx) => `
+        <div class="pillar-col ${idx === 2 ? 'is-day' : ''}">
+          <div class="p-label">${p.label}</div>
+          <div class="p-shishen">${p.shishen}</div>
+          <div class="p-gz">
+            <span class="p-char wx-${p.gan_wuxing}">${p.gan}</span>
+            <span class="p-char wx-${p.zhi_wuxing}">${p.zhi}</span>
+          </div>
+          <div class="p-hidden">藏干 ${p.hidden_gan.join(' ')}</div>
+          <div class="p-nayin">${p.nayin}</div>
+          <div class="p-kong">空亡 ${p.xunkong}</div>
+        </div>
+      `)
+      .join('');
+
+    $('wuxing-bars').innerHTML = chart.wuxing_stats
+      .map((wx) => `
+        <div class="wx-row">
+          <span class="wx-${wx.element}" style="font-weight:700">${wx.element}</span>
+          <div class="wx-track"><div class="wx-fill fill-${wx.element}" style="width:${Math.max(4, wx.percent)}%"></div></div>
+          <span>${wx.percent}%</span>
+          <span class="wx-level">${wx.level}</span>
+        </div>
+      `)
+      .join('');
+
+    $('lucky-box').innerHTML = `
+      <div class="lucky-item"><span class="lucky-k">旺衰评定</span><span class="lucky-v">${chart.strength}</span></div>
+      <div class="lucky-item"><span class="lucky-k">喜用五行</span><span class="lucky-v">${chart.favorable.join('、')}</span></div>
+      <div class="lucky-item"><span class="lucky-k">幸运颜色</span><span class="lucky-v">${chart.lucky_colors.join(' / ')}</span></div>
+      <div class="lucky-item"><span class="lucky-k">幸运方位</span><span class="lucky-v">${chart.lucky_dirs.join(' / ')}</span></div>
+      <div class="lucky-item"><span class="lucky-k">幸运数字</span><span class="lucky-v">${chart.lucky_numbers.join(' / ')}</span></div>
+    `;
+
+    if (chart.shensha && chart.shensha.length > 0) {
+      $('shensha-block').classList.remove('hidden');
+      $('shensha-list').innerHTML = chart.shensha
+        .map((s) => `<span class="shensha-chip" title="${s.desc}"><strong>${s.name}</strong> · ${s.pillar}</span>`)
+        .join('');
+    } else {
+      $('shensha-block').classList.add('hidden');
+    }
+
+    $('start-yun-desc').textContent = chart.start_yun_desc;
+    $('dayun-track').innerHTML = chart.dayun
+      .map((d) => `
+        <div class="dayun-node ${d.is_current ? 'current' : ''}">
+          <div class="dy-age">${d.start_age}-${d.end_age}岁</div>
+          <div class="dy-gz">${d.gan_zhi}</div>
+          <div class="dy-ss">${d.shishen}</div>
+        </div>
+      `)
+      .join('');
+
+    // 渲染今日运势
+    if (daily) {
+      $('daily-card').classList.remove('hidden');
+      $('daily-meta').textContent = `${daily.date_solar} · 农历 ${daily.date_lunar} · 流日 ${daily.day_gan_zhi}（${daily.day_shishen}）`;
+      $('daily-body').innerHTML = `
+        <div class="daily-hero">
+          <div>
+            <div class="dm-main">${daily.level} · 今日主星「${daily.day_shishen}」</div>
+            <div class="dm-desc">${daily.summary}</div>
+          </div>
+          <div class="daily-score-box">
+            <span class="daily-score-num">${daily.score}</span>
+            <span class="score-unit">/ 100</span>
+          </div>
+        </div>
+        <div class="daily-grid">
+          <div class="metric-box">
+            <div class="metric-k">✦ 今日宜</div>
+            <div class="daily-pill-row">${(daily.suitable || []).map((x) => `<span class="tag-suit">${x}</span>`).join('')}</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-k">✦ 今日忌</div>
+            <div class="daily-pill-row">${(daily.avoid || []).map((x) => `<span class="tag-avoid">${x}</span>`).join('')}</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-k">✦ 地支感应</div>
+            <div class="metric-v">${daily.zhi_relation}</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-k">✦ 今日吉时 & 开运穿搭</div>
+            <div class="metric-v">${daily.lucky_hour} ｜ 穿搭：${daily.lucky_color}</div>
+          </div>
+        </div>
+        <div class="daily-quote">「 ${daily.quote} 」</div>
+      `;
+    } else {
+      $('daily-card').classList.add('hidden');
+    }
+
+    setQuickQuestions([
+      '2026丙午年我最关键的机会与避坑点是什么？',
+      '我的正缘长什么样？大概什么时候容易遇到？',
+      '结合我的十神，我最适合做什么副业或赛道搞钱？',
+      '我平时最容易陷入什么情绪内耗，怎么化解？',
+    ]);
+  }
+
+  function renderHepanChart(hp) {
+    hideAllSummaryCards();
+    $('hepan-chart-card').classList.remove('hidden');
+
+    $('hepan-title').textContent = `${hp.person_a.name} × ${hp.person_b.name} · 缘分合盘`;
+    $('hepan-meta').textContent = `关系定位：${hp.relation} · ${hp.person_a.day_master}(${hp.person_a.day_nayin}) × ${hp.person_b.day_master}(${hp.person_b.day_nayin})`;
+
+    $('hepan-score-hero').innerHTML = `
+      <div>
+        <div class="dm-main">${hp.match_type}</div>
+        <div class="dm-desc">${hp.complement}</div>
+      </div>
+      <div class="score-circle">
+        <span class="score-num">${hp.score}</span>
+        <span class="score-unit">/ 100 契合度</span>
+      </div>
+    `;
+
+    $('hepan-metrics').innerHTML = `
+      <div class="metric-box"><div class="metric-k">✦ 日主灵魂磁场</div><div class="metric-v">${hp.day_gan_rel}</div></div>
+      <div class="metric-box"><div class="metric-k">✦ 日支相处节奏</div><div class="metric-v">${hp.day_zhi_rel}</div></div>
+      <div class="metric-box"><div class="metric-k">✦ 生肖外缘参考</div><div class="metric-v">${hp.zodiac_rel}</div></div>
+      <div class="metric-box"><div class="metric-k">✦ 相处小贴士</div><div class="metric-v">${(hp.caution_points || []).join('；')}</div></div>
+    `;
+
+    setQuickQuestions([
+      '我们俩吵架时一般是什么触发点？怎么最快哄好对方？',
+      '我们在一起后，谁更旺对方的事业和财运？',
+      '2026年我们俩的感情走势如何？适合推进关系吗？',
+    ]);
+  }
+
+  function setQuickQuestions(list) {
+    $('quick-questions').innerHTML = list
+      .map((q) => `<button type="button" class="quick-q">${q}</button>`)
+      .join('');
+    $('quick-questions').querySelectorAll('.quick-q').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (state.streaming) return;
+        sendFollowup(btn.textContent);
+      });
+    });
+  }
+
+  async function runPersonalReading() {
+    if (state.streaming) return;
+    const pHour = parseInt($('p-hour').value, 10);
+    const payload = {
+      name: $('p-name').value.trim(),
+      gender: getGroupValue('p-gender'),
+      calendar_type: getGroupValue('p-cal'),
+      year: parseInt($('p-year').value, 10),
+      month: parseInt($('p-month').value, 10),
+      day: parseInt($('p-day').value, 10),
+      hour: pHour,
+      unknown_hour: pHour < 0,
+      minute: 0,
+      is_leap_month: $('p-leap').checked,
+      focus: getPillValue('p-focus-group'),
+    };
+    state.lastPersonalReq = payload;
+
+    prepareReadingUI('btn-personal-submit');
+    try {
+      await fetchSSE('/api/bazi/interpret', payload, {
+        chart: (data) => {
+          state.currentChart = data.chart;
+          state.currentDaily = data.daily || null;
+          state.currentHepan = null;
+          state.currentContext = data.context;
+          saveHistoryItem(payload, data.chart);
+          renderPersonalChart(data.chart, data.daily);
+          $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+        status: (s) => updateAIStatusBar('running', s.message || '大师正在推演...'),
+        delta: (d) => {
+          state.aiText += d.text || '';
+          $('ai-output').innerHTML = renderMarkdown(state.aiText);
+          $('ai-char-count').textContent = `${state.aiText.length} 字`;
+          $('btn-export-reading').classList.remove('hidden');
+          $('btn-copy-reading').classList.remove('hidden');
+        },
+        error: (err) => handleStreamError(err),
+        done: (d) => {
+          if (d && d.ok) {
+            $('ai-status').textContent = '精批完成';
+            updateAIStatusBar('done', '大师精批已完成，支持复制文本或导出高清长图');
+            $('btn-export-reading').classList.remove('hidden');
+            $('btn-copy-reading').classList.remove('hidden');
+            state.chatHistory.push({ role: 'assistant', content: state.aiText });
+          }
+        },
+      });
+    } catch (err) {
+      $('ai-status').textContent = '推演异常';
+      updateAIStatusBar('error', err.message || '请求异常');
+      $('ai-output').innerHTML = `<p style="color:#f06a5a">${err.message}</p>`;
+    } finally {
+      finishReadingUI('btn-personal-submit');
+    }
+  }
+
+  async function runHepanReading() {
+    if (state.streaming) return;
+    const aHour = parseInt($('a-hour').value, 10);
+    const bHour = parseInt($('b-hour').value, 10);
+    const payload = {
+      relation: getPillValue('h-relation-group'),
+      person_a: {
+        name: $('a-name').value.trim() || '我',
+        gender: getGroupValue('a-gender'),
+        calendar_type: getGroupValue('a-cal'),
+        year: parseInt($('a-year').value, 10),
+        month: parseInt($('a-month').value, 10),
+        day: parseInt($('a-day').value, 10),
+        hour: aHour,
+        unknown_hour: aHour < 0,
+        minute: 0,
+      },
+      person_b: {
+        name: $('b-name').value.trim() || 'TA',
+        gender: getGroupValue('b-gender'),
+        calendar_type: getGroupValue('b-cal'),
+        year: parseInt($('b-year').value, 10),
+        month: parseInt($('b-month').value, 10),
+        day: parseInt($('b-day').value, 10),
+        hour: bHour,
+        unknown_hour: bHour < 0,
+        minute: 0,
+      },
+    };
+
+    prepareReadingUI('btn-hepan-submit');
+    try {
+      await fetchSSE('/api/hepan/analyze', payload, {
+        hepan: (data) => {
+          state.currentHepan = data.hepan;
+          state.currentChart = null;
+          state.currentDaily = null;
+          state.currentContext = data.context;
+          renderHepanChart(data.hepan);
+          $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+        status: (s) => updateAIStatusBar('running', s.message || '大师正在合盘推演...'),
+        delta: (d) => {
+          state.aiText += d.text || '';
+          $('ai-output').innerHTML = renderMarkdown(state.aiText);
+          $('ai-char-count').textContent = `${state.aiText.length} 字`;
+          $('btn-export-reading').classList.remove('hidden');
+          $('btn-copy-reading').classList.remove('hidden');
+        },
+        error: (err) => handleStreamError(err),
+        done: (d) => {
+          if (d && d.ok) {
+            $('ai-status').textContent = '合盘完成';
+            updateAIStatusBar('done', '双人合盘精批已完成，支持复制文本或导出高清长图');
+            $('btn-export-reading').classList.remove('hidden');
+            $('btn-copy-reading').classList.remove('hidden');
+            state.chatHistory.push({ role: 'assistant', content: state.aiText });
+          }
+        },
+      });
+    } catch (err) {
+      $('ai-status').textContent = '推演异常';
+      updateAIStatusBar('error', err.message || '请求异常');
+      $('ai-output').innerHTML = `<p style="color:#f06a5a">${err.message}</p>`;
+    } finally {
+      finishReadingUI('btn-hepan-submit');
+    }
+  }
+
+  // --- 周易梅花易数起卦 ---
+  function renderHexHTML(role, hex, movingLine, isMain) {
+    let linesHtml = '';
+    for (let i = 5; i >= 0; i--) {
+      const isYang = hex.lines[i] === 1;
+      const isMove = isMain && movingLine === i + 1;
+      linesHtml += isYang
+        ? `<div class="yao-line yang ${isMove ? 'moving' : ''}"><span class="yao-seg"></span></div>`
+        : `<div class="yao-line yin ${isMove ? 'moving' : ''}"><span class="yao-seg"></span><span class="yao-seg"></span></div>`;
+    }
+    return `
+      <div class="hex-box ${isMain ? 'is-main' : ''}">
+        <div class="hex-role">${role}</div>
+        <div class="hex-name">${hex.name}</div>
+        <div class="hex-lines">${linesHtml}</div>
+        <div class="hex-sub">上${hex.upper.name}${hex.upper.elem} · 下${hex.lower.name}${hex.lower.elem}</div>
+      </div>
+    `;
+  }
+
+  function renderDivinationCardUI(d) {
+    hideAllSummaryCards();
+    $('divination-card').classList.remove('hidden');
+    $('div-title').textContent = `${d.main_hex.name} 之 ${d.changed_hex.name}`;
+    $('div-meta').textContent = `${d.method_desc} · ${d.divined_at} · ${d.moving_line_str} · ${d.tendency}`;
+    $('div-body').innerHTML = `
+      <div class="hex-grid">
+        ${renderHexHTML('本卦 · 现状', d.main_hex, d.moving_line, true)}
+        ${renderHexHTML('互卦 · 过程', d.mutual_hex, d.moving_line, false)}
+        ${renderHexHTML('变卦 · 结局', d.changed_hex, d.moving_line, false)}
+      </div>
+      <div class="hepan-metrics">
+        <div class="metric-box"><div class="metric-k">✦ 所问之事</div><div class="metric-v">${d.question}</div></div>
+        <div class="metric-box"><div class="metric-k">✦ 体用生克</div><div class="metric-v">体${d.ti_gua} × 用${d.yong_gua} — ${d.ti_yong_rel}</div></div>
+      </div>
+    `;
+    setQuickQuestions([
+      '这件事大概在什么时间节点会有明确结果？',
+      '如果想让结果更顺利，我最应该主动做什么？',
+      '这卦里暗藏的最大变数或坑在哪里？',
+    ]);
+  }
+
+  async function runDivinationCast() {
+    if (state.streaming) return;
+    const payload = {
+      category: getPillValue('d-cat-group'),
+      question: $('d-question').value.trim(),
+      mode: getGroupValue('d-mode'),
+      num1: parseInt($('d-num1').value, 10) || 0,
+      num2: parseInt($('d-num2').value, 10) || 0,
+      num3: parseInt($('d-num3').value, 10) || 0,
+    };
+
+    prepareReadingUI('btn-divination-submit');
+    try {
+      await fetchSSE('/api/divination/cast', payload, {
+        divination: (data) => {
+          state.currentDivination = data.divination;
+          state.currentChart = null;
+          state.currentHepan = null;
+          state.currentLot = null;
+          state.currentContext = data.context;
+          renderDivinationCardUI(data.divination);
+          $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+        status: (s) => updateAIStatusBar('running', s.message || '大师正在依卦断吉凶...'),
+        delta: (d) => {
+          state.aiText += d.text || '';
+          $('ai-output').innerHTML = renderMarkdown(state.aiText);
+          $('ai-char-count').textContent = `${state.aiText.length} 字`;
+          $('btn-export-reading').classList.remove('hidden');
+          $('btn-copy-reading').classList.remove('hidden');
+        },
+        error: (err) => handleStreamError(err),
+        done: (d) => {
+          if (d && d.ok) {
+            $('ai-status').textContent = '解卦完成';
+            updateAIStatusBar('done', '梅花易数解卦完成，支持复制文本或导出高清长图');
+            state.chatHistory.push({ role: 'assistant', content: state.aiText });
+          }
+        },
+      });
+    } catch (err) {
+      $('ai-status').textContent = '起卦异常';
+      updateAIStatusBar('error', err.message || '请求异常');
+      $('ai-output').innerHTML = `<p style="color:#f06a5a">${err.message}</p>`;
+    } finally {
+      finishReadingUI('btn-divination-submit');
+    }
+  }
+
+  // --- 观星灵签抽签 ---
+  function renderLotCardUI(lot, question, category) {
+    hideAllSummaryCards();
+    $('lot-card').classList.remove('hidden');
+    $('lot-title').textContent = lot.title;
+    $('lot-meta').textContent = `祈福方向：${category || '综合运势'} · 典故：${lot.allusion}`;
+    $('lot-body').innerHTML = `
+      <div class="lot-banner">
+        <div class="lot-level-badge">${lot.level}</div>
+        <div class="lot-poem">${lot.poem}</div>
+        <div class="lot-allusion">传统解曰：${lot.classic}</div>
+      </div>
+    `;
+    setQuickQuestions([
+      '这支签对我的感情/事业具体有什么启示？',
+      '抽到这支签，我近期最该避开什么雷区？',
+    ]);
+  }
+
+  async function runLotDraw() {
+    if (state.streaming) return;
+    const payload = {
+      category: getPillValue('l-cat-group'),
+      question: $('l-question').value.trim(),
+    };
+
+    prepareReadingUI('btn-lot-submit');
+    try {
+      await fetchSSE('/api/lot/draw', payload, {
+        lot: (data) => {
+          state.currentLot = data.lot;
+          state.currentLotQuestion = data.question || '';
+          state.currentChart = null;
+          state.currentHepan = null;
+          state.currentDivination = null;
+          state.currentContext = data.context;
+          renderLotCardUI(data.lot, data.question, data.category);
+          $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+        status: (s) => updateAIStatusBar('running', s.message || '大师正在细解灵签...'),
+        delta: (d) => {
+          state.aiText += d.text || '';
+          $('ai-output').innerHTML = renderMarkdown(state.aiText);
+          $('ai-char-count').textContent = `${state.aiText.length} 字`;
+          $('btn-export-reading').classList.remove('hidden');
+          $('btn-copy-reading').classList.remove('hidden');
+        },
+        error: (err) => handleStreamError(err),
+        done: (d) => {
+          if (d && d.ok) {
+            $('ai-status').textContent = '解签完成';
+            updateAIStatusBar('done', '观星灵签解读完成，支持复制文本或导出高清长图');
+            state.chatHistory.push({ role: 'assistant', content: state.aiText });
+          }
+        },
+      });
+    } catch (err) {
+      $('ai-status').textContent = '抽签异常';
+      updateAIStatusBar('error', err.message || '请求异常');
+      $('ai-output').innerHTML = `<p style="color:#f06a5a">${err.message}</p>`;
+    } finally {
+      finishReadingUI('btn-lot-submit');
+    }
+  }
+
+  // --- 结合喜用神的姓名 / 艺名建议 ---
+  async function runNamingReading() {
+    if (state.streaming || !state.lastPersonalReq) return;
+    state.streaming = true;
+    state.namingText = '';
+    $('btn-run-naming').disabled = true;
+    $('btn-copy-naming').classList.add('hidden');
+    $('btn-export-naming').classList.add('hidden');
+
+    const out = $('naming-output');
+    out.classList.remove('hidden');
+    out.innerHTML = '<p style="color:#a89f8d">大师正在结合八字喜用神推敲佳名，请稍候...</p>';
+
+    try {
+      await fetchSSE('/api/bazi/naming', {
+        chart: state.lastPersonalReq,
+        mode: getPillValue('naming-mode-group'),
+        surname: $('naming-surname').value.trim(),
+        style: $('naming-style').value,
+      }, {
+        status: (s) => {
+          if (!state.namingText) {
+            out.innerHTML = `<p style="color:#a89f8d">${s.message || '大师正在推敲佳名...'}</p>`;
+          }
+        },
+        delta: (d) => {
+          state.namingText += d.text || '';
+          out.innerHTML = renderMarkdown(state.namingText);
+          $('btn-copy-naming').classList.remove('hidden');
+          $('btn-export-naming').classList.remove('hidden');
+        },
+        error: (err) => {
+          out.innerHTML = `<p style="color:#f06a5a">${err.message || '生成失败，请检查大模型配置'}</p>`;
+        },
+        done: () => {},
+      });
+    } catch (err) {
+      out.innerHTML = `<p style="color:#f06a5a">${err.message}</p>`;
+    } finally {
+      state.streaming = false;
+      $('btn-run-naming').disabled = false;
+    }
+  }
+
+  async function sendFollowup(question) {
+    if (!state.currentContext) return;
+    state.streaming = true;
+    $('btn-chat-send').disabled = true;
+
+    const container = $('chat-messages');
+    const userBubble = document.createElement('div');
+    userBubble.className = 'chat-bubble user';
+    userBubble.textContent = question;
+    container.appendChild(userBubble);
+
+    const botBubble = document.createElement('div');
+    botBubble.className = 'chat-bubble assistant markdown-body';
+    const bodyWrap = document.createElement('div');
+    bodyWrap.innerHTML = '<p style="color:#a89f8d">正在连接观星大模型推演中，请稍候...</p>';
+    botBubble.appendChild(bodyWrap);
+    container.appendChild(botBubble);
+    botBubble.scrollIntoView({ behavior: 'smooth', block: 'end' });
+
+    let reply = '';
+    const startMs = Date.now();
+    const qaTimer = setInterval(() => {
+      if (!reply) {
+        const sec = Math.floor((Date.now() - startMs) / 1000);
+        bodyWrap.innerHTML = `<p style="color:#a89f8d">大师正在观象思索中（已等待 ${sec} 秒）...</p>`;
+      }
+    }, 1000);
+
+    try {
+      await fetchSSE('/api/chat', {
+        context: state.currentContext,
+        history: state.chatHistory,
+        question,
+      }, {
+        status: (s) => {
+          if (!reply) {
+            bodyWrap.innerHTML = `<p style="color:#a89f8d">${s.message || '大师正在推演...'}</p>`;
+          }
+        },
+        delta: (d) => {
+          reply += d.text || '';
+          bodyWrap.innerHTML = renderMarkdown(reply);
+        },
+        error: (err) => {
+          bodyWrap.innerHTML = `<p style="color:#f06a5a">${err.message || '大模型暂不可用，请检查 API Key 配置'}</p>`;
+        },
+        done: (d) => {
+          if (d && d.ok && reply) {
+            state.chatHistory.push({ role: 'user', content: question });
+            state.chatHistory.push({ role: 'assistant', content: reply });
+            const qaIdx = state.qaPairs.push({ question, answer: reply }) - 1;
+            $('btn-export-chat-all').classList.remove('hidden');
+
+            const foot = document.createElement('div');
+            foot.className = 'chat-bubble-footer';
+            foot.style.gap = '8px';
+
+            const copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'btn-mini-export';
+            copyBtn.textContent = '复制文本';
+            copyBtn.addEventListener('click', () => copyPlainText(`【问】${question}\n\n【答】\n${reply}`, copyBtn));
+
+            const expBtn = document.createElement('button');
+            expBtn.type = 'button';
+            expBtn.className = 'btn-mini-export';
+            expBtn.textContent = '✦ 导出此条问答长图';
+            expBtn.addEventListener('click', () => openShareModal('chat_single', qaIdx));
+
+            foot.appendChild(copyBtn);
+            foot.appendChild(expBtn);
+            botBubble.appendChild(foot);
+          }
+        },
+      });
+    } catch (err) {
+      bodyWrap.innerHTML = `<p style="color:#f06a5a">${err.message}</p>`;
+    } finally {
+      clearInterval(qaTimer);
+      state.streaming = false;
+      $('btn-chat-send').disabled = false;
+    }
+  }
+
+  function formatElapsed(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+    const s = String(totalSec % 60).padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function startStatusTimer() {
+    stopStatusTimer();
+    state.startedAt = Date.now();
+    $('ai-elapsed').textContent = '耗时 00:00';
+    state.timerId = setInterval(() => {
+      $('ai-elapsed').textContent = `耗时 ${formatElapsed(Date.now() - state.startedAt)}`;
+    }, 1000);
+  }
+
+  function stopStatusTimer() {
+    if (state.timerId) {
+      clearInterval(state.timerId);
+      state.timerId = null;
+    }
+  }
+
+  function updateAIStatusBar(kind, text) {
+    const bar = $('ai-status-bar');
+    const spinner = $('ai-spinner');
+    bar.classList.remove('hidden', 'is-done', 'is-error');
+    spinner.classList.remove('done', 'error');
+    if (kind === 'done') {
+      bar.classList.add('is-done');
+      spinner.classList.add('done');
+      stopStatusTimer();
+    } else if (kind === 'error') {
+      bar.classList.add('is-error');
+      spinner.classList.add('error');
+      stopStatusTimer();
+    }
+    $('ai-stage-text').textContent = text;
+  }
+
+  function prepareReadingUI(btnId) {
+    state.streaming = true;
+    state.aiText = '';
+    state.namingText = '';
+    state.chatHistory = [];
+    state.qaPairs = [];
+    $(btnId).disabled = true;
+    $('result-area').classList.remove('hidden');
+    $('ai-output').innerHTML = '<p style="color:#a89f8d">大师正在观象起盘，连接大模型推演中，请稍候...</p>';
+    $('ai-status').textContent = '推演中...';
+    $('ai-char-count').textContent = '0 字';
+    $('btn-export-reading').classList.add('hidden');
+    $('btn-copy-reading').classList.add('hidden');
+    $('btn-export-chat-all').classList.add('hidden');
+    $('naming-output').classList.add('hidden');
+    $('naming-output').innerHTML = '';
+    $('btn-copy-naming').classList.add('hidden');
+    $('btn-export-naming').classList.add('hidden');
+    $('llm-config-guide').classList.add('hidden');
+    $('chat-messages').innerHTML = '';
+    startStatusTimer();
+    updateAIStatusBar('running', '正在连接观星大模型，等待大师落笔...');
+  }
+
+  function finishReadingUI(btnId) {
+    state.streaming = false;
+    $(btnId).disabled = false;
+    stopStatusTimer();
+  }
+
+  function handleStreamError(err) {
+    if (err && err.code === 'LLM_NOT_CONFIGURED') {
+      $('ai-status').textContent = '待配置 API Key';
+      updateAIStatusBar('error', '未配置大模型 API Key，排盘与签图仍可正常使用');
+      $('ai-output').innerHTML = '';
+      $('llm-config-guide').classList.remove('hidden');
+    } else {
+      $('ai-status').textContent = '解读中断';
+      updateAIStatusBar('error', err.message || '请求中断，请重试');
+      $('ai-output').innerHTML += `<p style="color:#f06a5a;margin-top:10px">提示：${err.message || '请求失败'}</p>`;
+    }
+  }
+
+  function sanitizeFilePart(str) {
+    return String(str || '').replace(/[\\/:*?"<>|\s]+/g, '').trim() || '未知';
+  }
+
+  function extractBirthTag(solarDate) {
+    const m = String(solarDate || '').match(/(\d{4})年(\d{2})月(\d{2})日/);
+    return m ? `${m[1]}${m[2]}${m[3]}` : '未知生日';
+  }
+
+  function formatTimestampNow() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  }
+
+  // 所有导出图片统一命名：名字_性别_生日_导出类型_时间戳.png
+  function buildExportFilename(type) {
+    const typeMap = {
+      personal: '命理签',
+      hepan: '合盘签',
+      daily: '今日开运日签',
+      divination: '梅花易数卦象签',
+      lot: '观星灵签',
+      reading: state.currentHepan ? '合盘深度解读' : (state.currentDivination ? '周易断卦解读' : (state.currentLot ? '灵签深度解签' : '八字深度解读')),
+      naming: '五行姓名建议',
+      chat_single: '大师追问',
+      chat_all: '大师追问合集',
+    };
+    const typeLabel = typeMap[type] || '命理长图';
+    const ts = formatTimestampNow();
+
+    if (state.currentHepan) {
+      const a = state.currentHepan.person_a;
+      const b = state.currentHepan.person_b;
+      const partA = `${sanitizeFilePart(a.name)}_${sanitizeFilePart(a.gender)}_${extractBirthTag(a.solar_date)}`;
+      const partB = `${sanitizeFilePart(b.name)}_${sanitizeFilePart(b.gender)}_${extractBirthTag(b.solar_date)}`;
+      return `${partA}_合_${partB}_${typeLabel}_${ts}.png`;
+    }
+    if (state.currentChart) {
+      const c = state.currentChart;
+      return `${sanitizeFilePart(c.name)}_${sanitizeFilePart(c.gender)}_${extractBirthTag(c.solar_date)}_${typeLabel}_${ts}.png`;
+    }
+    if (state.currentDivination) {
+      return `周易起卦_${sanitizeFilePart(state.currentDivination.main_hex.name)}_${typeLabel}_${ts}.png`;
+    }
+    if (state.currentLot) {
+      return `观星灵签_${sanitizeFilePart(state.currentLot.title)}_${typeLabel}_${ts}.png`;
+    }
+    return `有缘人_未知_未知生日_${typeLabel}_${ts}.png`;
+  }
+
+  let currentShareType = 'personal';
+  let currentShareQaIdx = -1;
+  function openShareModal(type, qaIdx = -1) {
+    currentShareType = type;
+    currentShareQaIdx = qaIdx;
+    const modalTitle = document.querySelector('#share-modal .modal-head h3');
+    const wrap = document.querySelector('#share-modal .canvas-wrap');
+    const dlBtn = document.querySelector('#btn-download-card span');
+    const isLong = type === 'reading' || type === 'naming' || type === 'chat_single' || type === 'chat_all';
+    const titleMap = {
+      personal: '古风命理签 · 一键保存分享',
+      hepan: '双人缘分合盘签 · 一键保存分享',
+      daily: '每日开运日签 · 一键保存分享',
+      divination: '梅花易数卦象签 · 一键保存分享',
+      lot: '观星灵签图 · 一键保存分享',
+      reading: '大师深度解读长图 · 一键保存发送',
+      naming: '五行姓名建议长图 · 一键保存发送',
+      chat_single: '大师追问解答长图 · 一键保存发送',
+      chat_all: '大师追问合集长图 · 一键保存发送',
+    };
+    modalTitle.textContent = titleMap[type] || '古风命理长图';
+    dlBtn.textContent = isLong ? '下载高清长图 PNG' : '下载高清签图 PNG';
+    wrap.classList.toggle('is-long', isLong);
+    $('share-modal').classList.remove('hidden');
+    renderCurrentShareCard();
+  }
+
+  function closeShareModal() {
+    $('share-modal').classList.add('hidden');
+  }
+
+  function buildPosterMeta(kind) {
+    let stampTop = '精', stampBot = '批', banner = '观 星 阁 · 大 师 深 度 精 批 长 卷', suffix = '八字深度精批';
+    if (kind === 'chat') {
+      stampTop = '问'; stampBot = '卦'; banner = '观 星 阁 · 大 师 追 问 解 答 长 卷'; suffix = '大师追问解答';
+    } else if (kind === 'naming') {
+      stampTop = '赐'; stampBot = '名'; banner = '观 星 阁 · 五 行 姓 名 建 议 长 卷'; suffix = '五行姓名建议';
+    }
+
+    if (state.currentHepan) {
+      const hp = state.currentHepan;
+      return {
+        banner,
+        stampTop,
+        stampBot,
+        title: `${hp.person_a.name} × ${hp.person_b.name} · ${kind === 'chat' ? '合盘追问解答' : '缘分合盘精批'}`,
+        line1: `${hp.match_type}  |  综合契合指数 ${hp.score}/100`,
+        line2: `${hp.person_a.day_master}(${hp.person_a.day_nayin}) × ${hp.person_b.day_master}(${hp.person_b.day_nayin})`,
+      };
+    }
+    if (state.currentDivination) {
+      const d = state.currentDivination;
+      return {
+        banner: '观 星 阁 · 梅 花 易 数 断 卦 长 卷',
+        stampTop: '易',
+        stampBot: '断',
+        title: `${d.main_hex.name} 之 ${d.changed_hex.name}`,
+        line1: `所问：${d.question.slice(0, 26)}`,
+        line2: `${d.moving_line_str}  ·  体${d.ti_gua} × 用${d.yong_gua}  ·  ${d.tendency}`,
+      };
+    }
+    if (state.currentLot) {
+      const l = state.currentLot;
+      return {
+        banner: '观 星 阁 · 观 星 灵 签 详 解 长 卷',
+        stampTop: '灵',
+        stampBot: '签',
+        title: `${l.title}（${l.level}）`,
+        line1: `典故：${l.allusion}`,
+        line2: state.currentLotQuestion ? `所问：${state.currentLotQuestion.slice(0, 26)}` : l.classic.slice(0, 28),
+      };
+    }
+    if (state.currentChart) {
+      const c = state.currentChart;
+      const gz = c.pillars.map((p) => (c.unknown_hour && p.label === '时柱' ? '时辰不详' : p.gan_zhi)).join('  ');
+      return {
+        banner,
+        stampTop,
+        stampBot,
+        title: `${c.name} 的${suffix}`,
+        line1: `命盘：${gz}  |  ${c.day_master}日主`,
+        line2: `${c.strength}  ·  喜用五行：${c.favorable.join('、')}  ·  属${c.zodiac}`,
+      };
+    }
+    return { banner, stampTop, stampBot, title: '五行命理长卷', line1: '', line2: '' };
+  }
+
+  function renderCurrentShareCard() {
+    const canvas = $('share-canvas');
+    const sig = $('share-signature').value.trim();
+    if (currentShareType === 'reading') {
+      window.ShareCard.renderReadingPoster(canvas, buildPosterMeta('reading'), state.aiText, sig);
+    } else if (currentShareType === 'naming') {
+      window.ShareCard.renderReadingPoster(canvas, buildPosterMeta('naming'), state.namingText, sig);
+    } else if (currentShareType === 'chat_single') {
+      const pair = state.qaPairs[currentShareQaIdx];
+      if (!pair) return;
+      const md = `### ❓ 缘主追问\n> ${pair.question}\n\n### 🏮 大师解答\n${pair.answer}`;
+      window.ShareCard.renderReadingPoster(canvas, buildPosterMeta('chat'), md, sig);
+    } else if (currentShareType === 'chat_all') {
+      const md = state.qaPairs
+        .map((p, idx) => `### ❓ 追问 ${idx + 1}：${p.question}\n${p.answer}`)
+        .join('\n\n---\n\n');
+      window.ShareCard.renderReadingPoster(canvas, buildPosterMeta('chat'), md, sig);
+    } else if (currentShareType === 'daily' && state.currentChart && state.currentDaily) {
+      window.ShareCard.renderDailyCard(canvas, state.currentChart, state.currentDaily, sig);
+    } else if (currentShareType === 'divination' && state.currentDivination) {
+      window.ShareCard.renderDivinationCard(canvas, state.currentDivination, state.aiText, sig);
+    } else if (currentShareType === 'lot' && state.currentLot) {
+      window.ShareCard.renderLotCard(canvas, state.currentLot, state.currentLotQuestion, state.aiText, sig);
+    } else if (currentShareType === 'hepan' && state.currentHepan) {
+      canvas.width = 750;
+      canvas.height = 1280;
+      window.ShareCard.renderHepan(canvas, state.currentHepan, state.aiText, sig);
+    } else if (state.currentChart) {
+      canvas.width = 750;
+      canvas.height = 1280;
+      window.ShareCard.renderPersonal(canvas, state.currentChart, state.aiText, sig);
+    }
+    $('share-preview-img').src = canvas.toDataURL('image/png');
+  }
+
+  // --- 动态流金星河粒子背景（轻量 60fps，支持减弱动画偏好）---
+  function initStarfield() {
+    const canvas = $('starfield');
+    if (!canvas) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = canvas.getContext('2d');
+    let w = 0, h = 0;
+    let stars = [];
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const count = w < 720 ? 36 : 78;
+      stars = Array.from({ length: count }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: Math.random() * 1.6 + 0.4,
+        vy: -(Math.random() * 0.18 + 0.04),
+        vx: (Math.random() - 0.5) * 0.08,
+        alpha: Math.random() * 0.65 + 0.15,
+        phase: Math.random() * Math.PI * 2,
+        speed: Math.random() * 0.02 + 0.008,
+        gold: Math.random() > 0.28,
+      }));
+    }
+
+    function tick() {
+      ctx.clearRect(0, 0, w, h);
+      for (const s of stars) {
+        s.x += s.vx;
+        s.y += s.vy;
+        s.phase += s.speed;
+        if (s.y < -4) { s.y = h + 4; s.x = Math.random() * w; }
+        if (s.x < -4) s.x = w + 4;
+        if (s.x > w + 4) s.x = -4;
+
+        const a = Math.max(0.08, s.alpha * (0.55 + 0.45 * Math.sin(s.phase)));
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = s.gold
+          ? `rgba(245, 222, 152, ${a.toFixed(3)})`
+          : `rgba(170, 205, 255, ${(a * 0.8).toFixed(3)})`;
+        ctx.fill();
+      }
+      requestAnimationFrame(tick);
+    }
+
+    resize();
+    window.addEventListener('resize', resize);
+    requestAnimationFrame(tick);
+  }
+
+  // 初始化
+  initStarfield();
+  initDateSelectors('p', 1998, 8, 16, 10);
+  initDateSelectors('a', 1998, 5, 18, 10);
+  initDateSelectors('b', 1999, 10, 6, 20);
+  renderHistoryBar();
+  bindControls();
+})();
