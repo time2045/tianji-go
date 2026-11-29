@@ -1470,12 +1470,12 @@
     requestAnimationFrame(tick);
   }
 
-  // --- 自定义暗黑鎏金下拉选择器（自动接管页面所有 <select>，支持桌面浮层与手机底部抽屉）---
+  // --- 自定义暗黑鎏金下拉选择器（Portal 到 body，绝不触发主页面滚动或受 backdrop-filter 干扰）---
   const customSelectInstances = [];
 
   function closeAllCustomSelects(exceptWrap) {
     customSelectInstances.forEach((inst) => {
-      if (inst.wrap !== exceptWrap) inst.wrap.classList.remove('is-open');
+      if (inst.wrap !== exceptWrap) inst.close();
     });
   }
 
@@ -1511,7 +1511,7 @@
       sheetHead.innerHTML = `<span>${fieldLabel}</span><button type="button" class="g-select-sheet-close">完成</button>`;
       sheetHead.querySelector('.g-select-sheet-close').addEventListener('click', (e) => {
         e.stopPropagation();
-        wrap.classList.remove('is-open');
+        close();
       });
       menu.appendChild(sheetHead);
 
@@ -1519,6 +1519,32 @@
       menu.appendChild(listBox);
 
       const labelSpan = trigger.querySelector('.g-select-label');
+
+      function close() {
+        wrap.classList.remove('is-open');
+        backdrop.classList.remove('is-open');
+        menu.classList.remove('is-open');
+      }
+
+      function positionDesktopMenu() {
+        if (window.innerWidth <= 720) return;
+        const rect = trigger.getBoundingClientRect();
+        const menuW = Math.max(rect.width, 130);
+        const spaceBelow = window.innerHeight - rect.bottom - 12;
+        const maxH = Math.min(268, Math.max(160, spaceBelow));
+        let top = rect.bottom + 6;
+        if (spaceBelow < 180 && rect.top > spaceBelow) {
+          top = Math.max(10, rect.top - Math.min(268, rect.top - 12) - 6);
+        }
+        let left = rect.left;
+        if (left + menuW > window.innerWidth - 10) {
+          left = Math.max(10, window.innerWidth - menuW - 10);
+        }
+        menu.style.left = `${left}px`;
+        menu.style.top = `${top}px`;
+        menu.style.width = `${menuW}px`;
+        menu.style.maxHeight = `${maxH}px`;
+      }
 
       function rebuildOptions() {
         listBox.innerHTML = '';
@@ -1533,7 +1559,7 @@
             sel.value = opt.value;
             sel.dispatchEvent(new Event('change', { bubbles: true }));
             sync();
-            wrap.classList.remove('is-open');
+            close();
           });
           listBox.appendChild(btn);
         });
@@ -1552,31 +1578,40 @@
         const willOpen = !wrap.classList.contains('is-open');
         closeAllCustomSelects(wrap);
         if (willOpen) {
+          positionDesktopMenu();
           wrap.classList.add('is-open');
+          backdrop.classList.add('is-open');
+          menu.classList.add('is-open');
+          // 仅设置菜单内部 scrollTop 居中，绝不调用 scrollIntoView 避免外层页面自动下滑
           const cur = listBox.querySelector('.g-select-option.is-selected');
           if (cur) {
-            requestAnimationFrame(() => cur.scrollIntoView({ block: 'center' }));
+            requestAnimationFrame(() => {
+              menu.scrollTop = Math.max(0, cur.offsetTop - menu.clientHeight / 2 + cur.offsetHeight / 2);
+            });
           }
         } else {
-          wrap.classList.remove('is-open');
+          close();
         }
       });
 
       backdrop.addEventListener('click', (e) => {
         e.stopPropagation();
-        wrap.classList.remove('is-open');
+        close();
       });
 
       wrap.appendChild(trigger);
-      wrap.appendChild(backdrop);
-      wrap.appendChild(menu);
+      document.body.appendChild(backdrop);
+      document.body.appendChild(menu);
 
       rebuildOptions();
       sync();
-      customSelectInstances.push({ wrap, sel, sync, rebuild: rebuildOptions });
+      customSelectInstances.push({ wrap, sel, sync, rebuild: rebuildOptions, close });
     });
 
     document.addEventListener('click', () => closeAllCustomSelects(null));
+    window.addEventListener('scroll', () => {
+      if (window.innerWidth > 720) closeAllCustomSelects(null);
+    }, { passive: true });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeAllCustomSelects(null);
     });

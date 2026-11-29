@@ -570,22 +570,25 @@ select option {
   inset: 0;
   background: rgba(4, 5, 9, 0.68);
   backdrop-filter: blur(4px);
-  z-index: 199;
+  z-index: 999;
+}
+
+.g-select-backdrop.is-open {
+  display: none;
 }
 
 .g-select-menu {
   display: none;
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  min-width: 100%;
+  position: fixed;
   max-height: 268px;
   overflow-y: auto;
-  background: rgba(15, 17, 25, 0.97);
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  background: rgba(15, 17, 25, 0.98);
   border: 1px solid rgba(212, 175, 55, 0.36);
   border-radius: 12px;
   padding: 6px;
-  z-index: 200;
+  z-index: 1000;
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(245, 225, 164, 0.14);
   backdrop-filter: blur(16px);
   scrollbar-width: thin;
@@ -603,7 +606,7 @@ select option {
   border-radius: 999px;
 }
 
-.g-select.is-open .g-select-menu {
+.g-select-menu.is-open {
   display: block;
   animation: selectPop 0.16s ease-out;
 }
@@ -652,7 +655,7 @@ select option {
 }
 
 @media (max-width: 720px) {
-  .g-select.is-open .g-select-backdrop {
+  .g-select-backdrop.is-open {
     display: block;
   }
   .g-select-trigger {
@@ -664,13 +667,13 @@ select option {
     padding: 9px 8px;
     font-size: 14px;
   }
-  .g-select-menu {
-    position: fixed;
-    top: auto;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: 100%;
+  .g-select-menu.is-open {
+    position: fixed !important;
+    top: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
     max-height: 58vh;
     border-radius: 20px 20px 0 0;
     border-left: none;
