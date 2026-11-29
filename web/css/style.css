@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg-deep: #07080c;
   --bg-card: rgba(18, 20, 28, 0.86);
   --bg-elevated: rgba(26, 29, 40, 0.88);
@@ -26,16 +27,29 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button, a, label, summary {
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible, a:focus-visible, summary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.55);
 }
 
 html, body {
   min-height: 100%;
-  background: radial-gradient(circle at 50% -10%, #171a26 0%, #090a10 55%, #06070a 100%);
+  background-color: #07080c;
+  background-image: radial-gradient(circle at 50% -10%, #171a26 0%, #090a10 55%, #06070a 100%);
   color: var(--text-main);
   font-family: var(--font-sans);
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+  overscroll-behavior-y: none;
 }
 
 .hidden {
