@@ -40,15 +40,20 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
   box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.55);
 }
 
-html, body {
-  min-height: 100%;
+html {
+  background-color: #07080c;
+  overscroll-behavior-y: none;
+}
+
+body {
+  min-height: 100vh;
   background-color: #07080c;
   background-image: radial-gradient(circle at 50% -10%, #171a26 0%, #090a10 55%, #06070a 100%);
   color: var(--text-main);
   font-family: var(--font-sans);
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
   overscroll-behavior-y: none;
 }
 
