@@ -1582,12 +1582,25 @@
     });
   }
 
+  // 鼠标滚轮支持横向滚动（最近存档 & 大运走势）
+  function enableWheelHorizontalScroll(el) {
+    if (!el) return;
+    el.addEventListener('wheel', (e) => {
+      if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+  }
+
   // 初始化
   initStarfield();
   initDateSelectors('p', 1998, 8, 16, 10);
   initDateSelectors('a', 1998, 5, 18, 10);
   initDateSelectors('b', 1999, 10, 6, 20);
   enhanceAllSelects();
+  enableWheelHorizontalScroll($('history-list'));
+  enableWheelHorizontalScroll($('dayun-track'));
   renderHistoryBar();
   bindControls();
 })();

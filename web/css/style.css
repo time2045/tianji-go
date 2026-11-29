@@ -163,12 +163,20 @@ html, body {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding-bottom: 8px;
   -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 175, 55, 0.36) transparent;
 }
 .history-list::-webkit-scrollbar {
-  display: none;
+  height: 4px;
+}
+.history-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.history-list::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 55, 0.36);
+  border-radius: 999px;
 }
 .history-chip {
   display: inline-flex;
@@ -1796,10 +1804,19 @@ select option {
   .dayun-track {
     -webkit-overflow-scrolling: touch;
     grid-template-columns: repeat(8, minmax(74px, 1fr));
-    scrollbar-width: none;
+    padding-bottom: 8px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(212, 175, 55, 0.36) transparent;
   }
   .dayun-track::-webkit-scrollbar {
-    display: none;
+    height: 4px;
+  }
+  .dayun-track::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .dayun-track::-webkit-scrollbar-thumb {
+    background: rgba(212, 175, 55, 0.36);
+    border-radius: 999px;
   }
   .btn-primary {
     font-size: 15.5px;
