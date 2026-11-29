@@ -38,10 +38,11 @@
       <div class="seal" style="margin-bottom:10px">观星后台</div>
       <h2>测算记录管理后台</h2>
       <form id="login-form" style="display:flex;flex-direction:column;gap:12px;">
-        <input type="password" id="pwd-input" placeholder="请输入管理员口令" autocomplete="current-password" />
-        <button type="submit" class="btn-primary">进入后台</button>
+        <input type="text" id="user-input" placeholder="请输入管理员账号" autocomplete="username" required />
+        <input type="password" id="pwd-input" placeholder="请输入管理员密码" autocomplete="current-password" required />
+        <button type="submit" id="btn-login" class="btn-primary">安全登录</button>
       </form>
-      <p id="login-err" style="color:#f06a5a;margin-top:10px;"></p>
+      <p id="login-err" style="color:#f06a5a;margin-top:10px;font-size:13px;"></p>
     </section>
 
     <!-- 主后台界面 -->
@@ -112,18 +113,18 @@
 
   <script>
     (function () {
-      const KEY = 'gx_admin_pwd';
+      const KEY = 'gx_admin_token';
       const $ = (id) => document.getElementById(id);
       let currentList = [];
 
-      function getPwd() { return sessionStorage.getItem(KEY) || ''; }
+      function getToken() { return sessionStorage.getItem(KEY) || ''; }
 
       async function apiFetch(url, opts = {}) {
-        const headers = Object.assign({ 'X-Admin-Password': getPwd() }, opts.headers || {});
+        const headers = Object.assign({ 'Authorization': 'Bearer ' + getToken() }, opts.headers || {});
         const resp = await fetch(url, Object.assign({}, opts, { headers }));
         if (resp.status === 401) {
           sessionStorage.removeItem(KEY);
-          showLogin('口令不正确或已失效，请重新输入');
+          showLogin('登录已过期或凭证无效，请重新登录');
           throw new Error('unauthorized');
         }
         return resp.json();
@@ -232,14 +233,35 @@
         $('detail-modal').classList.remove('hidden');
       }
 
-      $('login-form').addEventListener('submit', (e) => {
+      $('login-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const pwd = $('pwd-input').value.trim();
-        if (!pwd) return;
-        sessionStorage.setItem(KEY, pwd);
-        loadDashboard();
+        const username = $('user-input').value.trim();
+        const password = $('pwd-input').value.trim();
+        if (!username || !password) return;
+        $('btn-login').disabled = true;
+        $('login-err').textContent = '';
+        try {
+          const resp = await fetch('/api/admin/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password }),
+          });
+          const data = await resp.json();
+          if (!resp.ok || !data.token) {
+            $('login-err').textContent = data.error || '登录失败，请检查账号密码';
+            return;
+          }
+          sessionStorage.setItem(KEY, data.token);
+          $('pwd-input').value = '';
+          loadDashboard();
+        } catch (_) {
+          $('login-err').textContent = '网络异常，请稍后重试';
+        } finally {
+          $('btn-login').disabled = false;
+        }
       });
-      $('btn-logout').addEventListener('click', () => {
+      $('btn-logout').addEventListener('click', async () => {
+        try { await apiFetch('/api/admin/logout', { method: 'POST' }); } catch (_) {}
         sessionStorage.removeItem(KEY);
         showLogin('');
       });
@@ -248,7 +270,7 @@
       $('btn-close-detail').addEventListener('click', () => $('detail-modal').classList.add('hidden'));
       $('detail-backdrop').addEventListener('click', () => $('detail-modal').classList.add('hidden'));
 
-      if (getPwd()) loadDashboard();
+      if (getToken()) loadDashboard();
     })();
   </script>
 </body>

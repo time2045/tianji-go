@@ -15,6 +15,7 @@ type Config struct {
 	LLMProxy      string
 	DatabaseURL   string
 	DBPath        string
+	AdminUsername string
 	AdminPassword string
 }
 
@@ -43,6 +44,11 @@ func Load() *Config {
 		dbPath = "data/fortune.db"
 	}
 
+	adminUser := strings.TrimSpace(os.Getenv("ADMIN_USERNAME"))
+	if adminUser == "" {
+		adminUser = "admin"
+	}
+
 	adminPwd := strings.TrimSpace(os.Getenv("ADMIN_PASSWORD"))
 	if adminPwd == "" {
 		adminPwd = "admin1901"
@@ -56,6 +62,7 @@ func Load() *Config {
 		LLMProxy:      strings.TrimSpace(os.Getenv("LLM_PROXY")),
 		DatabaseURL:   strings.TrimSpace(os.Getenv("DATABASE_URL")),
 		DBPath:        dbPath,
+		AdminUsername: adminUser,
 		AdminPassword: adminPwd,
 	}
 }

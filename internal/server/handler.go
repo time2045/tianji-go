@@ -1,6 +1,9 @@
 package server
 
 import (
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +12,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"fortune-master/internal/bazi"
@@ -18,12 +22,21 @@ import (
 	"fortune-master/internal/store"
 )
 
+type loginAttempt struct {
+	fails       int
+	lockedUntil time.Time
+}
+
 // Server HTTP 服务处理器
 type Server struct {
 	cfg       *config.Config
 	llmClient *llm.Client
 	store     *store.Store
 	staticFS  fs.FS
+
+	authMu   sync.RWMutex
+	sessions map[string]time.Time // token -> expireAt
+	attempts map[string]*loginAttempt
 }
 
 func New(cfg *config.Config, st *store.Store, staticFS fs.FS) *Server {
@@ -32,6 +45,8 @@ func New(cfg *config.Config, st *store.Store, staticFS fs.FS) *Server {
 		llmClient: llm.NewClient(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel, cfg.LLMProxy),
 		store:     st,
 		staticFS:  staticFS,
+		sessions:  make(map[string]time.Time),
+		attempts:  make(map[string]*loginAttempt),
 	}
 }
 
@@ -50,6 +65,8 @@ func (s *Server) Routes() http.Handler {
 
 	// 后台管理页与 API
 	mux.HandleFunc("/admin", s.handleAdminPage)
+	mux.HandleFunc("/api/admin/login", s.handleAdminLogin)
+	mux.HandleFunc("/api/admin/logout", s.handleAdminLogout)
 	mux.HandleFunc("/api/admin/records", s.handleAdminRecords)
 	mux.HandleFunc("/api/admin/records/", s.handleAdminRecordDelete)
 	mux.HandleFunc("/favicon.ico", s.handleFavicon)
@@ -63,7 +80,7 @@ func withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Admin-Password")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -473,12 +490,107 @@ func (s *Server) handleAdminPage(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
-func (s *Server) checkAdminAuth(r *http.Request) bool {
-	pwd := strings.TrimSpace(r.Header.Get("X-Admin-Password"))
-	if pwd == "" {
-		pwd = strings.TrimSpace(r.URL.Query().Get("password"))
+func (s *Server) handleAdminLogin(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
 	}
-	return pwd != "" && pwd == s.cfg.AdminPassword
+	ip := clientIP(r)
+	now := time.Now()
+
+	s.authMu.Lock()
+	att, exists := s.attempts[ip]
+	if exists && now.Before(att.lockedUntil) {
+		remain := int(time.Until(att.lockedUntil).Minutes()) + 1
+		s.authMu.Unlock()
+		writeError(w, http.StatusTooManyRequests, fmt.Sprintf("输错次数过多，请 %d 分钟后再试", remain))
+		return
+	}
+	s.authMu.Unlock()
+
+	var req struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+
+	userOK := subtle.ConstantTimeCompare([]byte(strings.TrimSpace(req.Username)), []byte(s.cfg.AdminUsername)) == 1
+	passOK := subtle.ConstantTimeCompare([]byte(strings.TrimSpace(req.Password)), []byte(s.cfg.AdminPassword)) == 1
+
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+
+	if !userOK || !passOK {
+		if att == nil {
+			att = &loginAttempt{}
+			s.attempts[ip] = att
+		}
+		att.fails++
+		if att.fails >= 5 {
+			att.lockedUntil = now.Add(15 * time.Minute)
+			att.fails = 0
+			writeError(w, http.StatusTooManyRequests, "连续输错 5 次，该 IP 已锁定 15 分钟")
+			return
+		}
+		writeError(w, http.StatusUnauthorized, fmt.Sprintf("用户名或密码错误（剩余 %d 次尝试机会）", 5-att.fails))
+		return
+	}
+
+	delete(s.attempts, ip)
+	buf := make([]byte, 32)
+	_, _ = rand.Read(buf)
+	token := hex.EncodeToString(buf)
+	s.sessions[token] = now.Add(24 * time.Hour)
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":    true,
+		"token": token,
+	})
+}
+
+func (s *Server) handleAdminLogout(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	token := extractBearerToken(r)
+	if token != "" {
+		s.authMu.Lock()
+		delete(s.sessions, token)
+		s.authMu.Unlock()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func extractBearerToken(r *http.Request) string {
+	auth := strings.TrimSpace(r.Header.Get("Authorization"))
+	if strings.HasPrefix(strings.ToLower(auth), "bearer ") {
+		return strings.TrimSpace(auth[7:])
+	}
+	return ""
+}
+
+func (s *Server) checkAdminAuth(r *http.Request) bool {
+	token := extractBearerToken(r)
+	if token == "" {
+		return false
+	}
+	s.authMu.RLock()
+	exp, ok := s.sessions[token]
+	s.authMu.RUnlock()
+	if !ok {
+		return false
+	}
+	if time.Now().After(exp) {
+		s.authMu.Lock()
+		delete(s.sessions, token)
+		s.authMu.Unlock()
+		return false
+	}
+	return true
 }
 
 func (s *Server) handleAdminRecords(w http.ResponseWriter, r *http.Request) {
