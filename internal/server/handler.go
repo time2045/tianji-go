@@ -463,6 +463,7 @@ func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, 
 		"model":   s.llmClient.Model(),
 	})
 
+	reasoningNotified := false
 	writingNotified := false
 	var fullReply strings.Builder
 	err := s.llmClient.StreamChat(r.Context(), messages, llm.StreamCallbacks{
@@ -473,12 +474,17 @@ func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, 
 				"model":   s.llmClient.Model(),
 			})
 		},
-		OnReasoning: func() {
-			sendEvent("status", map[string]any{
-				"stage":   "reasoning",
-				"message": "大师正在深度推算五行喜忌与流年走势...",
-				"model":   s.llmClient.Model(),
-			})
+		OnReasoning: func(delta string) error {
+			if !reasoningNotified {
+				reasoningNotified = true
+				sendEvent("status", map[string]any{
+					"stage":   "reasoning",
+					"message": "大师正在深度推算五行喜忌与流年走势...",
+					"model":   s.llmClient.Model(),
+				})
+			}
+			sendEvent("reasoning", map[string]string{"text": delta})
+			return nil
 		},
 		OnDelta: func(delta string) error {
 			if !writingNotified {

@@ -113,7 +113,7 @@ type streamChunk struct {
 // StreamCallbacks 流式回调钩子
 type StreamCallbacks struct {
 	OnConnected func()
-	OnReasoning func()
+	OnReasoning func(delta string) error
 	OnDelta     func(delta string) error
 }
 
@@ -160,7 +160,6 @@ func (c *Client) StreamChat(ctx context.Context, messages []Message, cb StreamCa
 
 	scanner := bufio.NewScanner(resp.Body)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	reasoningNotified := false
 
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
@@ -186,10 +185,9 @@ func (c *Client) StreamChat(ctx context.Context, messages []Message, cb StreamCa
 			continue
 		}
 		delta := chunk.Choices[0].Delta
-		if delta.ReasoningContent != "" && !reasoningNotified {
-			reasoningNotified = true
-			if cb.OnReasoning != nil {
-				cb.OnReasoning()
+		if delta.ReasoningContent != "" && cb.OnReasoning != nil {
+			if err := cb.OnReasoning(delta.ReasoningContent); err != nil {
+				return err
 			}
 		}
 		if delta.Content != "" && cb.OnDelta != nil {

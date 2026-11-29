@@ -29,6 +29,7 @@
     currentLotQuestion: '',
     currentContext: '',
     aiText: '',
+    reasoningText: '',
     namingText: '',
     chatHistory: [],
     qaPairs: [],
@@ -776,10 +777,12 @@
           $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
         },
         status: (s) => updateAIStatusBar('running', s.message || '大师正在推演...'),
+        reasoning: (d) => appendReasoning(d.text || ''),
         delta: (d) => {
+          onWritingStarted();
           state.aiText += d.text || '';
           $('ai-output').innerHTML = renderMarkdown(state.aiText);
-          $('ai-char-count').textContent = `${state.aiText.length} 字`;
+          $('ai-char-count').textContent = `正文 ${state.aiText.length} 字`;
           $('btn-export-reading').classList.remove('hidden');
           $('btn-copy-reading').classList.remove('hidden');
         },
@@ -845,10 +848,12 @@
           $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
         },
         status: (s) => updateAIStatusBar('running', s.message || '大师正在合盘推演...'),
+        reasoning: (d) => appendReasoning(d.text || ''),
         delta: (d) => {
+          onWritingStarted();
           state.aiText += d.text || '';
           $('ai-output').innerHTML = renderMarkdown(state.aiText);
-          $('ai-char-count').textContent = `${state.aiText.length} 字`;
+          $('ai-char-count').textContent = `正文 ${state.aiText.length} 字`;
           $('btn-export-reading').classList.remove('hidden');
           $('btn-copy-reading').classList.remove('hidden');
         },
@@ -939,10 +944,12 @@
           $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
         },
         status: (s) => updateAIStatusBar('running', s.message || '大师正在依卦断吉凶...'),
+        reasoning: (d) => appendReasoning(d.text || ''),
         delta: (d) => {
+          onWritingStarted();
           state.aiText += d.text || '';
           $('ai-output').innerHTML = renderMarkdown(state.aiText);
-          $('ai-char-count').textContent = `${state.aiText.length} 字`;
+          $('ai-char-count').textContent = `正文 ${state.aiText.length} 字`;
           $('btn-export-reading').classList.remove('hidden');
           $('btn-copy-reading').classList.remove('hidden');
         },
@@ -1004,10 +1011,12 @@
           $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
         },
         status: (s) => updateAIStatusBar('running', s.message || '大师正在细解灵签...'),
+        reasoning: (d) => appendReasoning(d.text || ''),
         delta: (d) => {
+          onWritingStarted();
           state.aiText += d.text || '';
           $('ai-output').innerHTML = renderMarkdown(state.aiText);
-          $('ai-char-count').textContent = `${state.aiText.length} 字`;
+          $('ai-char-count').textContent = `正文 ${state.aiText.length} 字`;
           $('btn-export-reading').classList.remove('hidden');
           $('btn-copy-reading').classList.remove('hidden');
         },
@@ -1164,12 +1173,46 @@
     return `${m}:${s}`;
   }
 
+  function appendReasoning(text) {
+    if (!text) return;
+    state.reasoningText += text;
+    const box = $('ai-thinking-box');
+    const content = $('ai-thinking-content');
+    box.classList.remove('hidden');
+    content.textContent = state.reasoningText;
+    content.scrollTop = content.scrollHeight;
+    $('ai-thinking-summary').textContent = `☯ 大师推演心法（实时思考中 · 已推演 ${state.reasoningText.length} 字）`;
+    if (!state.aiText) {
+      $('ai-char-count').textContent = `已推演 ${state.reasoningText.length} 字`;
+    }
+  }
+
+  function onWritingStarted() {
+    if (!state.aiText && state.reasoningText) {
+      const box = $('ai-thinking-box');
+      box.removeAttribute('open');
+      $('ai-thinking-summary').textContent = `✦ 已完成深度推演（共 ${state.reasoningText.length} 字，点击查看思考过程）`;
+    }
+  }
+
   function startStatusTimer() {
     stopStatusTimer();
     state.startedAt = Date.now();
     $('ai-elapsed').textContent = '耗时 00:00';
+    const waitingStages = [
+      '正在连接观星大模型，等待大师起卦...',
+      '正在校准四柱干支与月令旺衰...',
+      '正在推演地支藏干与十神格局...',
+      '正在测算喜用神与近两年流年走势...',
+      '大师正在凝神构思判词，即将落笔...',
+    ];
     state.timerId = setInterval(() => {
-      $('ai-elapsed').textContent = `耗时 ${formatElapsed(Date.now() - state.startedAt)}`;
+      const elapsed = Date.now() - state.startedAt;
+      $('ai-elapsed').textContent = `耗时 ${formatElapsed(elapsed)}`;
+      if (!state.aiText && !state.reasoningText) {
+        const idx = Math.floor(elapsed / 4000) % waitingStages.length;
+        $('ai-stage-text').textContent = waitingStages[idx];
+      }
     }, 1000);
   }
 
@@ -1200,14 +1243,18 @@
   function prepareReadingUI(btnId) {
     state.streaming = true;
     state.aiText = '';
+    state.reasoningText = '';
     state.namingText = '';
     state.chatHistory = [];
     state.qaPairs = [];
     $(btnId).disabled = true;
     $('result-area').classList.remove('hidden');
+    $('ai-thinking-box').classList.add('hidden');
+    $('ai-thinking-box').setAttribute('open', '');
+    $('ai-thinking-content').textContent = '';
     $('ai-output').innerHTML = '<p style="color:#a89f8d">大师正在观象起盘，连接大模型推演中，请稍候...</p>';
     $('ai-status').textContent = '推演中...';
-    $('ai-char-count').textContent = '0 字';
+    $('ai-char-count').textContent = '推演准备中';
     $('btn-export-reading').classList.add('hidden');
     $('btn-copy-reading').classList.add('hidden');
     $('btn-export-chat-all').classList.add('hidden');
