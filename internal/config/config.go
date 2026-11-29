@@ -13,6 +13,7 @@ type Config struct {
 	LLMAPIKey     string
 	LLMModel      string
 	LLMProxy      string
+	DatabaseURL   string
 	DBPath        string
 	AdminPassword string
 }
@@ -53,6 +54,7 @@ func Load() *Config {
 		LLMAPIKey:     strings.TrimSpace(os.Getenv("LLM_API_KEY")),
 		LLMModel:      model,
 		LLMProxy:      strings.TrimSpace(os.Getenv("LLM_PROXY")),
+		DatabaseURL:   strings.TrimSpace(os.Getenv("DATABASE_URL")),
 		DBPath:        dbPath,
 		AdminPassword: adminPwd,
 	}

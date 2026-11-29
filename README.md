@@ -45,7 +45,7 @@ go run ./cmd/server
 3. 在 **Environment Variables** 中添加以下环境变量：
    ```env
    PORT=1901
-   DB_PATH=/app/data/fortune.db
+   DATABASE_URL=你的Neon或Supabase免费PostgreSQL连接串（重启永不丢数据）
    LLM_BASE_URL=https://api.deepseek.com/v1
    LLM_API_KEY=你的API密钥
    LLM_MODEL=deepseek-chat
@@ -53,7 +53,7 @@ go run ./cmd/server
    ```
 4. 点击 **Deploy Web Service**，构建完成后即可通过分配的 `https://xxx.onrender.com` 访问前台与 `/admin` 后台。
 
-> 说明：Render 免费实例闲置 15 分钟会自动休眠（首次唤醒约 30–60 秒），且免费版重启后本地容器磁盘会重置。
+> 说明：配置 `DATABASE_URL`（如免费 [Neon](https://neon.tech) / [Supabase](https://supabase.com)）后，所有后台记录永久保存在云端 PostgreSQL，Render 休眠或重启均不会丢失数据；未配置 `DATABASE_URL` 时自动回退为本地 SQLite。
 
 ### 方案二：Cloudflare Tunnel 本机免费穿透（不休眠、SQLite 永不丢失）
 

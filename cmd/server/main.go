@@ -15,9 +15,9 @@ import (
 func main() {
 	cfg := config.Load()
 
-	st, err := store.Open(cfg.DBPath)
+	st, err := store.Open(cfg.DatabaseURL, cfg.DBPath)
 	if err != nil {
-		log.Fatalf("初始化 SQLite 数据库失败: %v", err)
+		log.Fatalf("初始化数据库失败: %v", err)
 	}
 	defer st.Close()
 
@@ -34,7 +34,7 @@ func main() {
 	fmt.Println("  观星阁 · 五行算命大师 Web 服务已启动")
 	fmt.Printf("  前台地址: http://localhost:%s\n", cfg.Port)
 	fmt.Printf("  管理后台: http://localhost:%s/admin\n", cfg.Port)
-	fmt.Printf("  数据库路径: %s\n", cfg.DBPath)
+	fmt.Printf("  存储引擎: %s\n", st.DriverLabel())
 	if cfg.IsLLMReady() {
 		fmt.Printf("  大模型状态: 已就绪 (%s @ %s)\n", cfg.LLMModel, cfg.LLMBaseURL)
 	} else {

@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
+	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite"
 )
 
@@ -32,18 +34,71 @@ type Record struct {
 
 // Stats 后台总览统计
 type Stats struct {
-	TotalCount   int            `json:"total_count"`
-	TodayCount   int            `json:"today_count"`
-	UniqueIPs    int            `json:"unique_ips"`
-	ByType       map[string]int `json:"by_type"`
+	TotalCount int            `json:"total_count"`
+	TodayCount int            `json:"today_count"`
+	UniqueIPs  int            `json:"unique_ips"`
+	ByType     map[string]int `json:"by_type"`
 }
 
-// Store SQLite 存储管理器
+// Store 双模存储管理器（配置 DATABASE_URL 使用 PostgreSQL，否则使用本地 SQLite）
 type Store struct {
-	db *sql.DB
+	db         *sql.DB
+	isPostgres bool
+	label      string
 }
 
-func Open(dbPath string) (*Store, error) {
+// Open 自动根据 databaseURL 选择 PostgreSQL 或本地 SQLite
+func Open(databaseURL, sqlitePath string) (*Store, error) {
+	dsn := strings.TrimSpace(databaseURL)
+	if strings.HasPrefix(dsn, "postgres://") || strings.HasPrefix(dsn, "postgresql://") {
+		return openPostgres(dsn)
+	}
+	return openSQLite(sqlitePath)
+}
+
+func openPostgres(dsn string) (*Store, error) {
+	db, err := sql.Open("pgx", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("打开 PostgreSQL 失败: %w", err)
+	}
+	db.SetMaxOpenConns(5)
+	db.SetMaxIdleConns(2)
+	db.SetConnMaxLifetime(5 * time.Minute)
+	db.SetConnMaxIdleTime(2 * time.Minute)
+
+	if err := db.Ping(); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("连接 PostgreSQL 失败: %w", err)
+	}
+
+	schema := `
+	CREATE TABLE IF NOT EXISTS records (
+		id BIGSERIAL PRIMARY KEY,
+		created_at TEXT NOT NULL,
+		record_type TEXT NOT NULL,
+		type_label TEXT NOT NULL,
+		summary TEXT NOT NULL,
+		input_json TEXT NOT NULL,
+		result_summary TEXT NOT NULL DEFAULT '',
+		ai_reply TEXT NOT NULL DEFAULT '',
+		ip TEXT NOT NULL DEFAULT '',
+		browser TEXT NOT NULL DEFAULT '',
+		user_agent TEXT NOT NULL DEFAULT '',
+		referer TEXT NOT NULL DEFAULT '',
+		accept_lang TEXT NOT NULL DEFAULT ''
+	);
+	CREATE INDEX IF NOT EXISTS idx_records_created_at ON records(created_at DESC);
+	CREATE INDEX IF NOT EXISTS idx_records_type ON records(record_type);
+	CREATE INDEX IF NOT EXISTS idx_records_ip ON records(ip);
+	`
+	if _, err := db.Exec(schema); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("初始化 PostgreSQL 数据表失败: %w", err)
+	}
+	return &Store{db: db, isPostgres: true, label: "PostgreSQL (云端持久化)"}, nil
+}
+
+func openSQLite(dbPath string) (*Store, error) {
 	dir := filepath.Dir(dbPath)
 	if dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -55,7 +110,7 @@ func Open(dbPath string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("打开 SQLite 失败: %w", err)
 	}
-	db.SetMaxOpenConns(1) // SQLite 写并发采用单连接最稳定
+	db.SetMaxOpenConns(1)
 
 	schema := `
 	PRAGMA journal_mode=WAL;
@@ -80,9 +135,16 @@ func Open(dbPath string) (*Store, error) {
 	`
 	if _, err := db.Exec(schema); err != nil {
 		_ = db.Close()
-		return nil, fmt.Errorf("初始化数据表失败: %w", err)
+		return nil, fmt.Errorf("初始化 SQLite 数据表失败: %w", err)
 	}
-	return &Store{db: db}, nil
+	return &Store{db: db, isPostgres: false, label: "SQLite (" + dbPath + ")"}, nil
+}
+
+func (s *Store) DriverLabel() string {
+	if s == nil {
+		return "未启用"
+	}
+	return s.label
 }
 
 func (s *Store) Close() error {
@@ -92,6 +154,25 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
+// rebind 在 PostgreSQL 模式下将 ? 占位符自动转换为 $1, $2, ...
+func (s *Store) rebind(query string) string {
+	if !s.isPostgres {
+		return query
+	}
+	var sb strings.Builder
+	idx := 1
+	for i := 0; i < len(query); i++ {
+		if query[i] == '?' {
+			sb.WriteByte('$')
+			sb.WriteString(strconv.Itoa(idx))
+			idx++
+		} else {
+			sb.WriteByte(query[i])
+		}
+	}
+	return sb.String()
+}
+
 func (s *Store) InsertRecord(r Record) (int64, error) {
 	if s == nil || s.db == nil {
 		return 0, nil
@@ -99,9 +180,20 @@ func (s *Store) InsertRecord(r Record) (int64, error) {
 	if r.CreatedAt == "" {
 		r.CreatedAt = time.Now().In(cstLoc).Format("2006-01-02 15:04:05")
 	}
-	res, err := s.db.Exec(`
+	baseSQL := `
 		INSERT INTO records (created_at, record_type, type_label, summary, input_json, result_summary, ai_reply, ip, browser, user_agent, referer, accept_lang)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+
+	if s.isPostgres {
+		var id int64
+		err := s.db.QueryRow(s.rebind(baseSQL+" RETURNING id"),
+			r.CreatedAt, r.RecordType, r.TypeLabel, r.Summary, r.InputJSON, r.ResultSummary, r.AIReply,
+			r.IP, r.Browser, r.UserAgent, r.Referer, r.AcceptLang,
+		).Scan(&id)
+		return id, err
+	}
+
+	res, err := s.db.Exec(baseSQL,
 		r.CreatedAt, r.RecordType, r.TypeLabel, r.Summary, r.InputJSON, r.ResultSummary, r.AIReply,
 		r.IP, r.Browser, r.UserAgent, r.Referer, r.AcceptLang,
 	)
@@ -115,7 +207,7 @@ func (s *Store) UpdateAIReply(id int64, reply string) error {
 	if s == nil || s.db == nil || id <= 0 {
 		return nil
 	}
-	_, err := s.db.Exec(`UPDATE records SET ai_reply = ? WHERE id = ?`, reply, id)
+	_, err := s.db.Exec(s.rebind(`UPDATE records SET ai_reply = ? WHERE id = ?`), reply, id)
 	return err
 }
 
@@ -123,7 +215,7 @@ func (s *Store) DeleteRecord(id int64) error {
 	if s == nil || s.db == nil {
 		return nil
 	}
-	_, err := s.db.Exec(`DELETE FROM records WHERE id = ?`, id)
+	_, err := s.db.Exec(s.rebind(`DELETE FROM records WHERE id = ?`), id)
 	return err
 }
 
@@ -134,7 +226,7 @@ func (s *Store) GetStats() (*Stats, error) {
 	}
 	todayPrefix := time.Now().In(cstLoc).Format("2006-01-02") + "%"
 	_ = s.db.QueryRow(`SELECT COUNT(*) FROM records`).Scan(&st.TotalCount)
-	_ = s.db.QueryRow(`SELECT COUNT(*) FROM records WHERE created_at LIKE ?`, todayPrefix).Scan(&st.TodayCount)
+	_ = s.db.QueryRow(s.rebind(`SELECT COUNT(*) FROM records WHERE created_at LIKE ?`), todayPrefix).Scan(&st.TodayCount)
 	_ = s.db.QueryRow(`SELECT COUNT(DISTINCT ip) FROM records WHERE ip != ''`).Scan(&st.UniqueIPs)
 
 	rows, err := s.db.Query(`SELECT type_label, COUNT(*) FROM records GROUP BY type_label`)
@@ -180,13 +272,13 @@ func (s *Store) QueryRecords(recordType, keyword string, limit, offset int) ([]R
 	}
 
 	var total int
-	_ = s.db.QueryRow("SELECT COUNT(*) FROM records"+where, args...).Scan(&total)
+	_ = s.db.QueryRow(s.rebind("SELECT COUNT(*) FROM records"+where), args...).Scan(&total)
 
 	query := `SELECT id, created_at, record_type, type_label, summary, input_json, result_summary, ai_reply, ip, browser, user_agent, referer, accept_lang
 		FROM records` + where + ` ORDER BY id DESC LIMIT ? OFFSET ?`
 	qArgs := append(append([]any{}, args...), limit, offset)
 
-	rows, err := s.db.Query(query, qArgs...)
+	rows, err := s.db.Query(s.rebind(query), qArgs...)
 	if err != nil {
 		return nil, 0, err
 	}
