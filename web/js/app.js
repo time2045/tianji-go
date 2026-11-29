@@ -1513,7 +1513,24 @@
       }));
     }
 
+    function drawOnce() {
+      ctx.clearRect(0, 0, w, h);
+      for (const s of stars) {
+        const a = Math.max(0.12, s.alpha * (0.65 + 0.35 * Math.sin(s.phase)));
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = s.gold
+          ? `rgba(245, 222, 152, ${a.toFixed(3)})`
+          : `rgba(170, 205, 255, ${(a * 0.8).toFixed(3)})`;
+        ctx.fill();
+      }
+    }
+
     function tick() {
+      if (w <= 720) {
+        drawOnce();
+        return; // 手机端静态星空，彻底消除 GPU 持续重绘闪烁
+      }
       ctx.clearRect(0, 0, w, h);
       for (const s of stars) {
         s.x += s.vx;
@@ -1535,8 +1552,15 @@
     }
 
     resize();
-    window.addEventListener('resize', resize);
-    requestAnimationFrame(tick);
+    window.addEventListener('resize', () => {
+      resize();
+      if (w <= 720) drawOnce();
+    });
+    if (w <= 720) {
+      drawOnce();
+    } else {
+      requestAnimationFrame(tick);
+    }
   }
 
   // --- 自定义暗黑鎏金下拉选择器（Portal 到 body，绝不触发主页面滚动或受 backdrop-filter 干扰）---
@@ -1585,6 +1609,7 @@
       menu.appendChild(sheetHead);
 
       const listBox = document.createElement('div');
+      listBox.className = 'g-select-list';
       menu.appendChild(listBox);
 
       const labelSpan = trigger.querySelector('.g-select-label');
@@ -1651,11 +1676,11 @@
           wrap.classList.add('is-open');
           backdrop.classList.add('is-open');
           menu.classList.add('is-open');
-          // 仅设置菜单内部 scrollTop 居中，绝不调用 scrollIntoView 避免外层页面自动下滑
+          // 仅设置选项列表内部 scrollTop 居中，绝不触碰主页面滚动
           const cur = listBox.querySelector('.g-select-option.is-selected');
           if (cur) {
             requestAnimationFrame(() => {
-              menu.scrollTop = Math.max(0, cur.offsetTop - menu.clientHeight / 2 + cur.offsetHeight / 2);
+              listBox.scrollTop = Math.max(0, cur.offsetTop - listBox.clientHeight / 2 + cur.offsetHeight / 2);
             });
           }
         } else {
