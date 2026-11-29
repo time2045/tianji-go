@@ -43,6 +43,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("/api/bazi/daily", s.handleBaziDaily)
 	mux.HandleFunc("/api/bazi/naming", s.handleBaziNaming)
 	mux.HandleFunc("/api/hepan/analyze", s.handleHepanAnalyze)
+	mux.HandleFunc("/api/constellation/analyze", s.handleConstellationAnalyze)
 	mux.HandleFunc("/api/divination/cast", s.handleDivinationCast)
 	mux.HandleFunc("/api/lot/draw", s.handleLotDraw)
 	mux.HandleFunc("/api/chat", s.handleChat)
@@ -314,6 +315,49 @@ func (s *Server) handleHepanAnalyze(w http.ResponseWriter, r *http.Request) {
 		"hepan":   hp,
 		"context": prompt.FormatHepanContext(hp),
 	}, prompt.BuildHepanMessages(hp))
+}
+
+func (s *Server) handleConstellationAnalyze(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req bazi.ConstellationRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	res, err := bazi.AnalyzeConstellation(req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	var profile userProfileMeta
+	var summary, resSummary string
+	if res.Mode == "match" && res.SignB != nil {
+		profile = userProfileMeta{UserName: res.Sign.Name + " × " + res.SignB.Name}
+		summary = fmt.Sprintf("星座配对 · %s · %s × %s", res.Relation, res.Sign.Name, res.SignB.Name)
+		resSummary = fmt.Sprintf("契合度 %d/100｜%s", res.MatchScore, res.MatchType)
+	} else {
+		if res.BaziChart != nil {
+			profile = profileFromChart(res.BaziChart)
+		} else {
+			profile = userProfileMeta{
+				UserName:   res.Name,
+				UserGender: res.Gender,
+				BirthSolar: res.Sign.Name + " (" + res.Sign.DateRange + ")",
+			}
+		}
+		summary = fmt.Sprintf("%s%s · 关注:%s", res.Sign.Name, res.Sign.Symbol, res.Focus)
+		resSummary = fmt.Sprintf("%s · %s · 今日能量 %d/100", res.Sign.Element, res.Sign.Modality, res.TodayScore)
+	}
+
+	recID := s.logUserInput(r, "constellation", "十二星座", profile, summary, req, resSummary)
+	s.streamSSE(w, r, recID, "constellation", map[string]any{
+		"constellation": res,
+		"context":       prompt.FormatConstellationContext(res),
+	}, prompt.BuildConstellationMessages(res))
 }
 
 func (s *Server) handleDivinationCast(w http.ResponseWriter, r *http.Request) {

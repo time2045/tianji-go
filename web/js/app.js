@@ -18,12 +18,29 @@
     { val: 23, label: '晚子时 (23:00 - 23:59)' },
   ];
 
+  const ZODIACS = [
+    { code: 'aries', name: '白羊座', sym: '♈', elem: '火象' },
+    { code: 'taurus', name: '金牛座', sym: '♉', elem: '土象' },
+    { code: 'gemini', name: '双子座', sym: '♊', elem: '风象' },
+    { code: 'cancer', name: '巨蟹座', sym: '♋', elem: '水象' },
+    { code: 'leo', name: '狮子座', sym: '♌', elem: '火象' },
+    { code: 'virgo', name: '处女座', sym: '♍', elem: '土象' },
+    { code: 'libra', name: '天秤座', sym: '♎', elem: '风象' },
+    { code: 'scorpio', name: '天蝎座', sym: '♏', elem: '水象' },
+    { code: 'sagittarius', name: '射手座', sym: '♐', elem: '火象' },
+    { code: 'capricorn', name: '摩羯座', sym: '♑', elem: '土象' },
+    { code: 'aquarius', name: '水瓶座', sym: '♒', elem: '风象' },
+    { code: 'pisces', name: '双鱼座', sym: '♓', elem: '水象' },
+  ];
+
   const state = {
     mode: 'personal',
     lastPersonalReq: null,
     currentChart: null,
     currentDaily: null,
     currentHepan: null,
+    currentConstellation: null,
+    selectedSign: 'leo',
     currentDivination: null,
     currentLot: null,
     currentLotQuestion: '',
@@ -313,11 +330,13 @@
         state.mode = btn.dataset.mode;
         $('panel-personal').classList.toggle('hidden', state.mode !== 'personal');
         $('panel-hepan').classList.toggle('hidden', state.mode !== 'hepan');
+        $('panel-constellation').classList.toggle('hidden', state.mode !== 'constellation');
         $('panel-divination').classList.toggle('hidden', state.mode !== 'divination');
         $('panel-lot').classList.toggle('hidden', state.mode !== 'lot');
         const hasRes =
           (state.mode === 'personal' && state.currentChart) ||
           (state.mode === 'hepan' && state.currentHepan) ||
+          (state.mode === 'constellation' && state.currentConstellation) ||
           (state.mode === 'divination' && state.currentDivination) ||
           (state.mode === 'lot' && state.currentLot);
         $('result-area').classList.toggle('hidden', !hasRes);
@@ -335,6 +354,12 @@
           }
           if (group.dataset.group === 'd-mode') {
             $('d-numbers-wrap').classList.toggle('hidden', btn.dataset.value !== 'number');
+          }
+          if (group.dataset.group === 'c-mode') {
+            const isMatch = btn.dataset.value === 'match';
+            $('c-personal-signs').classList.toggle('hidden', isMatch);
+            document.querySelectorAll('.c-only-personal').forEach((el) => el.classList.toggle('hidden', isMatch));
+            document.querySelectorAll('.c-only-match').forEach((el) => el.classList.toggle('hidden', !isMatch));
           }
         });
       });
@@ -367,9 +392,14 @@
 
     $('btn-personal-submit').addEventListener('click', runPersonalReading);
     $('btn-hepan-submit').addEventListener('click', runHepanReading);
+    $('btn-constellation-submit').addEventListener('click', runConstellationAnalyze);
     $('btn-divination-submit').addEventListener('click', runDivinationCast);
     $('btn-lot-submit').addEventListener('click', runLotDraw);
     $('btn-run-naming').addEventListener('click', runNamingReading);
+
+    $('c-with-bazi').addEventListener('change', (e) => {
+      $('c-birth-wrap').classList.toggle('hidden', !e.target.checked);
+    });
 
     // 复制文本
     $('btn-copy-reading').addEventListener('click', () => copyPlainText(state.aiText, $('btn-copy-reading')));
@@ -388,6 +418,7 @@
     $('btn-open-share').addEventListener('click', () => openShareModal('personal'));
     $('btn-open-hepan-share').addEventListener('click', () => openShareModal('hepan'));
     $('btn-export-daily').addEventListener('click', () => openShareModal('daily'));
+    $('btn-export-constellation').addEventListener('click', () => openShareModal('constellation'));
     $('btn-export-divination').addEventListener('click', () => openShareModal('divination'));
     $('btn-export-lot').addEventListener('click', () => openShareModal('lot'));
     $('btn-export-reading').addEventListener('click', () => openShareModal('reading'));
@@ -576,6 +607,7 @@
     $('daily-card').classList.add('hidden');
     $('naming-card').classList.add('hidden');
     $('hepan-chart-card').classList.add('hidden');
+    $('constellation-card').classList.add('hidden');
     $('divination-card').classList.add('hidden');
     $('lot-card').classList.add('hidden');
   }
@@ -586,7 +618,7 @@
     $('naming-card').classList.remove('hidden');
 
     $('chart-title').textContent = `${chart.name} 的专属八字命盘`;
-    $('chart-meta').textContent = `${chart.gender}命 · 属${chart.zodiac} · 公历 ${chart.solar_date} · 农历 ${chart.lunar_date}`;
+    $('chart-meta').textContent = `${chart.gender}命 · 属${chart.zodiac}${chart.constellation ? ' · ' + chart.constellation : ''} · 公历 ${chart.solar_date} · 农历 ${chart.lunar_date}`;
 
     $('daymaster-banner').innerHTML = `
       <div>
@@ -874,6 +906,183 @@
       $('ai-output').innerHTML = `<p style="color:#f06a5a">${err.message}</p>`;
     } finally {
       finishReadingUI('btn-hepan-submit');
+    }
+  }
+
+  // --- 十二星座精析 & 双人配对 ---
+  function initConstellationUI() {
+    const grid = $('c-sign-grid');
+    if (grid) {
+      grid.innerHTML = ZODIACS.map((z) => `
+        <button type="button" class="zodiac-item ${z.code === state.selectedSign ? 'active' : ''}" data-code="${z.code}">
+          <span class="z-sym">${z.sym}</span>
+          <span class="z-name">${z.name}</span>
+          <span class="z-elem">${z.elem}</span>
+        </button>
+      `).join('');
+      grid.querySelectorAll('.zodiac-item').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          grid.querySelectorAll('.zodiac-item').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.selectedSign = btn.dataset.code;
+        });
+      });
+    }
+
+    const fillSelect = (id, defCode) => {
+      const sel = $(id);
+      if (!sel) return;
+      sel.innerHTML = '';
+      ZODIACS.forEach((z) => {
+        const opt = document.createElement('option');
+        opt.value = z.code;
+        opt.textContent = `${z.sym} ${z.name}（${z.elem}）`;
+        if (z.code === defCode) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    };
+    fillSelect('c-match-a', 'leo');
+    fillSelect('c-match-b', 'aquarius');
+
+    // 初始化融合八字用的年月日
+    const ySel = $('c-year'), mSel = $('c-month'), dSel = $('c-day');
+    if (ySel && mSel && dSel) {
+      for (let y = 2026; y >= 1950; y--) {
+        const o = document.createElement('option');
+        o.value = y; o.textContent = `${y}年`;
+        if (y === 1998) o.selected = true;
+        ySel.appendChild(o);
+      }
+      for (let m = 1; m <= 12; m++) {
+        const o = document.createElement('option');
+        o.value = m; o.textContent = `${m}月`;
+        if (m === 8) o.selected = true;
+        mSel.appendChild(o);
+      }
+      for (let d = 1; d <= 31; d++) {
+        const o = document.createElement('option');
+        o.value = d; o.textContent = `${d}日`;
+        if (d === 16) o.selected = true;
+        dSel.appendChild(o);
+      }
+    }
+  }
+
+  function renderConstellationCardUI(res) {
+    hideAllSummaryCards();
+    $('constellation-card').classList.remove('hidden');
+
+    if (res.mode === 'match' && res.sign_b) {
+      $('con-title').textContent = `${res.sign.symbol} ${res.sign.name} × ${res.sign_b.name} ${res.sign_b.symbol}`;
+      $('con-meta').textContent = `关系定位：${res.relation} · ${res.sign.element} × ${res.sign_b.element}`;
+      $('con-body').innerHTML = `
+        <div class="hepan-score-hero">
+          <div>
+            <div class="dm-main">${res.match_type}</div>
+            <div class="dm-desc">${res.element_rel}</div>
+          </div>
+          <div class="score-circle">
+            <span class="score-num">${res.match_score}</span>
+            <span class="score-unit">/ 100 契合度</span>
+          </div>
+        </div>
+        <div class="hepan-metrics">
+          <div class="metric-box"><div class="metric-k">✦ ${res.sign.name}底色</div><div class="metric-v">${res.sign.outer_inner}</div></div>
+          <div class="metric-box"><div class="metric-k">✦ ${res.sign_b.name}底色</div><div class="metric-v">${res.sign_b.outer_inner}</div></div>
+        </div>
+      `;
+      setQuickQuestions([
+        '我们这两个星座吵架时最容易踩什么雷？怎么最快和好？',
+        '怎么给对方提供TA最想要的情绪价值？',
+      ]);
+      return;
+    }
+
+    $('con-title').textContent = `${res.sign.symbol} ${res.sign.name} · ${res.sign.en_name}`;
+    const baziMeta = res.bazi_chart ? ` · 融合八字日主：${res.bazi_chart.day_master}（${res.bazi_chart.strength}）` : '';
+    $('con-meta').textContent = `${res.sign.date_range} · ${res.sign.element} · ${res.sign.modality} · 守护星：${res.sign.ruler}${baziMeta}`;
+    $('con-body').innerHTML = `
+      <div class="daily-hero">
+        <div>
+          <div class="dm-main">${res.sign.keywords}</div>
+          <div class="dm-desc">${res.sign.outer_inner}</div>
+        </div>
+        <div class="daily-score-box">
+          <span class="daily-score-num">${res.today_score}</span>
+          <span class="score-unit">/ 100 今日星能</span>
+        </div>
+      </div>
+      <div class="hepan-metrics">
+        <div class="metric-box"><div class="metric-k">✦ 感情恋爱模式</div><div class="metric-v">${res.sign.love_style}</div></div>
+        <div class="metric-box"><div class="metric-k">✦ 事业搞钱优势</div><div class="metric-v">${res.sign.career_style}</div></div>
+        <div class="metric-box"><div class="metric-k">✦ 幸运色 & 数字</div><div class="metric-v">${res.sign.lucky_color} ｜ 幸运数 ${res.sign.lucky_num}</div></div>
+        <div class="metric-box"><div class="metric-k">✦ 开运晶石</div><div class="metric-v">${res.sign.lucky_stone}</div></div>
+      </div>
+    `;
+    setQuickQuestions([
+      `作为${res.sign.name}，我最适合和什么性格的人谈长期恋爱？`,
+      `${res.sign.name}最近最容易陷入什么情绪内耗？怎么快速回血？`,
+      `我接下来几个月在事业和财运上有什么星象机会？`,
+    ]);
+  }
+
+  async function runConstellationAnalyze() {
+    if (state.streaming) return;
+    const mode = getGroupValue('c-mode') || 'personal';
+    const withBazi = mode === 'personal' && $('c-with-bazi').checked;
+    const payload = {
+      mode,
+      name: $('c-name').value.trim(),
+      gender: getGroupValue('c-gender') || 'female',
+      sign: mode === 'match' ? $('c-match-a').value : state.selectedSign,
+      sign_b: mode === 'match' ? $('c-match-b').value : '',
+      relation: getPillValue('c-rel-group'),
+      focus: getPillValue('c-focus-group'),
+      with_bazi: withBazi,
+      calendar_type: 'solar',
+      year: withBazi ? parseInt($('c-year').value, 10) : 0,
+      month: withBazi ? parseInt($('c-month').value, 10) : 0,
+      day: withBazi ? parseInt($('c-day').value, 10) : 0,
+    };
+
+    prepareReadingUI('btn-constellation-submit');
+    try {
+      await fetchSSE('/api/constellation/analyze', payload, {
+        constellation: (data) => {
+          state.currentConstellation = data.constellation;
+          state.currentChart = null;
+          state.currentHepan = null;
+          state.currentDivination = null;
+          state.currentLot = null;
+          state.currentContext = data.context;
+          renderConstellationCardUI(data.constellation);
+          $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+        status: (s) => updateAIStatusBar('running', s.message || '大师正在观星解读...'),
+        reasoning: (d) => appendReasoning(d.text || ''),
+        delta: (d) => {
+          onWritingStarted();
+          state.aiText += d.text || '';
+          $('ai-output').innerHTML = renderMarkdown(state.aiText);
+          $('ai-char-count').textContent = `正文 ${state.aiText.length} 字`;
+          $('btn-export-reading').classList.remove('hidden');
+          $('btn-copy-reading').classList.remove('hidden');
+        },
+        error: (err) => handleStreamError(err),
+        done: (d) => {
+          if (d && d.ok) {
+            $('ai-status').textContent = '星析完成';
+            updateAIStatusBar('done', '十二星座深度解读已完成，支持复制文本或导出高清长图');
+            state.chatHistory.push({ role: 'assistant', content: state.aiText });
+          }
+        },
+      });
+    } catch (err) {
+      $('ai-status').textContent = '解读异常';
+      updateAIStatusBar('error', err.message || '请求异常');
+      $('ai-output').innerHTML = `<p style="color:#f06a5a">${err.message}</p>`;
+    } finally {
+      finishReadingUI('btn-constellation-submit');
     }
   }
 
@@ -1330,9 +1539,10 @@
       personal: '命理签',
       hepan: '合盘签',
       daily: '今日开运日签',
+      constellation: '十二星座签',
       divination: '梅花易数卦象签',
       lot: '观星灵签',
-      reading: state.currentHepan ? '合盘深度解读' : (state.currentDivination ? '周易断卦解读' : (state.currentLot ? '灵签深度解签' : '八字深度解读')),
+      reading: state.currentHepan ? '合盘深度解读' : (state.currentConstellation ? '星座深度解读' : (state.currentDivination ? '周易断卦解读' : (state.currentLot ? '灵签深度解签' : '八字深度解读'))),
       naming: '五行姓名建议',
       chat_single: '大师追问',
       chat_all: '大师追问合集',
@@ -1350,6 +1560,11 @@
     if (state.currentChart) {
       const c = state.currentChart;
       return `${sanitizeFilePart(c.name)}_${sanitizeFilePart(c.gender)}_${extractBirthTag(c.solar_date)}_${typeLabel}_${ts}.png`;
+    }
+    if (state.currentConstellation) {
+      const r = state.currentConstellation;
+      const tag = r.mode === 'match' && r.sign_b ? `${r.sign.name}合${r.sign_b.name}` : `${sanitizeFilePart(r.name)}_${r.sign.name}`;
+      return `${tag}_${typeLabel}_${ts}.png`;
     }
     if (state.currentDivination) {
       return `周易起卦_${sanitizeFilePart(state.currentDivination.main_hex.name)}_${typeLabel}_${ts}.png`;
@@ -1373,6 +1588,7 @@
       personal: '古风命理签 · 一键保存分享',
       hepan: '双人缘分合盘签 · 一键保存分享',
       daily: '每日开运日签 · 一键保存分享',
+      constellation: '古风星座签 · 一键保存分享',
       divination: '梅花易数卦象签 · 一键保存分享',
       lot: '观星灵签图 · 一键保存分享',
       reading: '大师深度解读长图 · 一键保存发送',
@@ -1408,6 +1624,27 @@
         title: `${hp.person_a.name} × ${hp.person_b.name} · ${kind === 'chat' ? '合盘追问解答' : '缘分合盘精批'}`,
         line1: `${hp.match_type}  |  综合契合指数 ${hp.score}/100`,
         line2: `${hp.person_a.day_master}(${hp.person_a.day_nayin}) × ${hp.person_b.day_master}(${hp.person_b.day_nayin})`,
+      };
+    }
+    if (state.currentConstellation) {
+      const r = state.currentConstellation;
+      if (r.mode === 'match' && r.sign_b) {
+        return {
+          banner: '观 星 阁 · 十 二 星 座 配 对 长 卷',
+          stampTop: '星',
+          stampBot: '缘',
+          title: `${r.sign.name} × ${r.sign_b.name} · 星座配对精析`,
+          line1: `${r.match_type}  |  契合度 ${r.match_score}/100  |  ${r.relation}`,
+          line2: `${r.sign.element}·${r.sign.modality} × ${r.sign_b.element}·${r.sign_b.modality}`,
+        };
+      }
+      return {
+        banner: '观 星 阁 · 十 二 星 座 精 析 长 卷',
+        stampTop: '星',
+        stampBot: '语',
+        title: `${r.name} · ${r.sign.symbol} ${r.sign.name}深度精析`,
+        line1: `${r.sign.element} · ${r.sign.modality} · 守护星 ${r.sign.ruler} · 今日星能 ${r.today_score}/100`,
+        line2: r.bazi_chart ? `东西方融合：八字日主 ${r.bazi_chart.day_master}（${r.bazi_chart.strength}）` : r.sign.keywords,
       };
     }
     if (state.currentDivination) {
@@ -1466,6 +1703,8 @@
       window.ShareCard.renderReadingPoster(canvas, buildPosterMeta('chat'), md, sig);
     } else if (currentShareType === 'daily' && state.currentChart && state.currentDaily) {
       window.ShareCard.renderDailyCard(canvas, state.currentChart, state.currentDaily, sig);
+    } else if (currentShareType === 'constellation' && state.currentConstellation) {
+      window.ShareCard.renderConstellationCard(canvas, state.currentConstellation, state.aiText, sig);
     } else if (currentShareType === 'divination' && state.currentDivination) {
       window.ShareCard.renderDivinationCard(canvas, state.currentDivination, state.aiText, sig);
     } else if (currentShareType === 'lot' && state.currentLot) {
@@ -1772,10 +2011,12 @@
   initDateSelectors('p', 1998, 8, 16, 10);
   initDateSelectors('a', 1998, 5, 18, 10);
   initDateSelectors('b', 1999, 10, 6, 20);
+  initConstellationUI();
   enhanceAllSelects();
   bindDayAutoAdjust('p');
   bindDayAutoAdjust('a');
   bindDayAutoAdjust('b');
+  bindDayAutoAdjust('c');
   initBackToTop();
   enableWheelHorizontalScroll($('history-list'));
   enableWheelHorizontalScroll($('dayun-track'));

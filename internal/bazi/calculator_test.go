@@ -114,4 +114,17 @@ func TestUnknownHourAndDivination(t *testing.T) {
 	if d.MainHex.Name == "" || d.ChangedHex.Name == "" || d.MovingLine != 3 {
 		t.Errorf("梅花易数起卦结果异常: %+v", d)
 	}
+
+	if got := ConstellationByDate(3, 21).Code; got != "aries" {
+		t.Errorf("3月21日应为白羊座，实际 %s", got)
+	}
+	if got := ConstellationByDate(12, 22).Code; got != "capricorn" {
+		t.Errorf("12月22日应为摩羯座，实际 %s", got)
+	}
+	matchRes, err := AnalyzeConstellation(ConstellationRequest{
+		Mode: "match", Sign: "leo", SignB: "aquarius", Relation: "恋爱伴侣",
+	})
+	if err != nil || matchRes.MatchScore != 94 {
+		t.Errorf("狮子×水瓶对宫配对异常: %+v, err=%v", matchRes, err)
+	}
 }

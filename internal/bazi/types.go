@@ -65,7 +65,8 @@ type ChartResult struct {
 	SolarDate      string        `json:"solar_date"`
 	LunarDate      string        `json:"lunar_date"`
 	UnknownHour    bool          `json:"unknown_hour"`
-	Zodiac         string        `json:"zodiac"` // 生肖
+	Zodiac         string        `json:"zodiac"`        // 生肖
+	Constellation  string        `json:"constellation"` // 太阳星座（如：狮子座 ♌）
 	Pillars        []Pillar      `json:"pillars"`
 	DayMaster      string        `json:"day_master"`      // 如 "甲木"
 	DayMasterGan   string        `json:"day_master_gan"`  // 如 "甲"

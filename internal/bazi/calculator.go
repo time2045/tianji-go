@@ -534,6 +534,8 @@ func Calculate(req ChartRequest) (*ChartResult, error) {
 		solarDateStr = fmt.Sprintf("%d年%02d月%02d日（时辰不详）", sYear, sMonth, sDay)
 	}
 
+	star := ConstellationByDate(sMonth, sDay)
+
 	return &ChartResult{
 		Name:           name,
 		Gender:         genderText,
@@ -541,6 +543,7 @@ func Calculate(req ChartRequest) (*ChartResult, error) {
 		LunarDate:      FormatLunarDate(lYear, lMonth, lDay, lLeap),
 		UnknownHour:    unknownHour,
 		Zodiac:         zodiacs[yearZhiIdx],
+		Constellation:  star.Name + " " + star.Symbol,
 		Pillars:        pillars,
 		DayMaster:      tianGan[dayGanIdx] + dayElem,
 		DayMasterGan:   tianGan[dayGanIdx],

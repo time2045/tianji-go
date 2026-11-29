@@ -71,13 +71,16 @@
       <h1 class="hero-title">五行算命大师</h1>
       <p class="hero-sub">精准四柱排盘 × 东方命理美学，读懂你的天赋底色、每日运势与缘分契合</p>
 
-      <!-- 模式切换（四大术数） -->
-      <nav class="mode-tabs" role="tablist">
+      <!-- 模式切换（五大术数） -->
+      <nav class="mode-tabs mode-tabs-5" role="tablist">
         <button class="mode-tab active" data-mode="personal" role="tab" aria-selected="true">
           <span class="tab-icon">✦</span> 八字精批
         </button>
         <button class="mode-tab" data-mode="hepan" role="tab" aria-selected="false">
           <span class="tab-icon">❖</span> 缘分合盘
+        </button>
+        <button class="mode-tab" data-mode="constellation" role="tab" aria-selected="false">
+          <span class="tab-icon">★</span> 十二星座
         </button>
         <button class="mode-tab" data-mode="divination" role="tab" aria-selected="false">
           <span class="tab-icon">☯</span> 周易起卦
@@ -258,6 +261,95 @@
       </button>
     </section>
 
+    <!-- 十二星座精析 / 配对表单 -->
+    <section id="panel-constellation" class="card form-card hidden">
+      <div class="card-corner tl"></div>
+      <div class="card-corner tr"></div>
+      <div class="card-corner bl"></div>
+      <div class="card-corner br"></div>
+
+      <div class="form-grid">
+        <div class="field field-full">
+          <label>选择测算模式</label>
+          <div class="segmented" data-group="c-mode">
+            <button type="button" class="seg-btn active" data-value="personal">★ 个人星座精析</button>
+            <button type="button" class="seg-btn" data-value="match">💞 双人星座配对</button>
+          </div>
+        </div>
+
+        <!-- 个人星座子区 -->
+        <div class="field field-full" id="c-personal-signs">
+          <label>点击选择你的太阳星座（无需生日也能直接测）</label>
+          <div class="zodiac-grid" id="c-sign-grid"></div>
+        </div>
+
+        <div class="field c-only-personal">
+          <label>姓名（选填）</label>
+          <input type="text" id="c-name" placeholder="请输入姓名或姓氏" maxlength="16" />
+        </div>
+
+        <div class="field c-only-personal">
+          <label>性别</label>
+          <div class="segmented" data-group="c-gender">
+            <button type="button" class="seg-btn active" data-value="female">女</button>
+            <button type="button" class="seg-btn" data-value="male">男</button>
+          </div>
+        </div>
+
+        <div class="field field-full c-only-personal">
+          <label>最想重点解读</label>
+          <div class="pill-group" id="c-focus-group">
+            <button type="button" class="pill active" data-value="综合性格">性格反差全析</button>
+            <button type="button" class="pill" data-value="感情恋爱">感情与心动密码</button>
+            <button type="button" class="pill" data-value="事业搞钱">事业与搞钱天赋</button>
+            <button type="button" class="pill" data-value="近期星象">近期星象与开运</button>
+          </div>
+        </div>
+
+        <div class="field field-full c-only-personal">
+          <label class="leap-switch" id="c-bazi-toggle-wrap">
+            <input type="checkbox" id="c-with-bazi" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+            <span class="switch-text">
+              <strong>结合出生日期 · 解锁「八字五行 × 星座」双重视角</strong>
+              <span class="switch-hint">（选填，可自动识别星座）</span>
+            </span>
+          </label>
+          <div id="c-birth-wrap" class="date-row hidden" style="margin-top:8px;">
+            <select id="c-year"></select>
+            <select id="c-month"></select>
+            <select id="c-day"></select>
+          </div>
+        </div>
+
+        <!-- 双人星座配对子区 -->
+        <div class="field c-only-match hidden">
+          <label>你的星座</label>
+          <select id="c-match-a"></select>
+        </div>
+
+        <div class="field c-only-match hidden">
+          <label>TA 的星座</label>
+          <select id="c-match-b"></select>
+        </div>
+
+        <div class="field field-full c-only-match hidden">
+          <label>你们当前的关系</label>
+          <div class="pill-group" id="c-rel-group">
+            <button type="button" class="pill active" data-value="暧昧心动">暧昧心动</button>
+            <button type="button" class="pill" data-value="恋爱伴侣">恋爱伴侣</button>
+            <button type="button" class="pill" data-value="长期夫妻">夫妻伴侣</button>
+            <button type="button" class="pill" data-value="挚友搭档">挚友 / 搭档</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="btn-constellation-submit" class="btn-primary">
+        <span class="btn-glow"></span>
+        <span>观星起盘 · 解锁专属星语</span>
+      </button>
+    </section>
+
     <!-- 周易起卦（梅花易数）表单 -->
     <section id="panel-divination" class="card form-card hidden">
       <div class="card-corner tl"></div>
@@ -412,6 +504,20 @@
 
         <div class="hepan-score-hero" id="hepan-score-hero"></div>
         <div class="hepan-metrics" id="hepan-metrics"></div>
+      </section>
+
+      <!-- 十二星座结果卡片 -->
+      <section id="constellation-card" class="card chart-card hidden">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title" id="con-title">十二星座 · 星象档案</h2>
+            <p class="section-meta" id="con-meta"></p>
+          </div>
+          <button type="button" id="btn-export-constellation" class="btn-outline">
+            <span>✦</span> 生成古风星座签
+          </button>
+        </div>
+        <div id="con-body"></div>
       </section>
 
       <!-- 周易梅花易数卦象卡片 -->

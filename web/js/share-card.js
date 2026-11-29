@@ -508,6 +508,109 @@ window.ShareCard = (function () {
     ctx.fillText(signature || '观星阁 · 五行算命大师 · 观星灵签', W / 2, H - 64);
   }
 
+  // 生成古风星座签 / 双人星座配对签（750 x 1280）
+  function renderConstellationCard(canvas, res, aiText, signature) {
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    drawBackground(ctx);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = '22px "Noto Serif SC", serif';
+    ctx.fillText(res.mode === 'match' ? '观 星 阁 · 十 二 星 座 配 对 签' : '观 星 阁 · 十 二 星 座 命 理 签', W / 2, 102);
+
+    if (res.mode === 'match' && res.sign_b) {
+      ctx.fillStyle = '#F5E1A4';
+      ctx.font = 'bold 48px "Noto Serif SC", serif';
+      ctx.fillText(`${res.sign.symbol} ${res.sign.name}  ×  ${res.sign_b.name} ${res.sign_b.symbol}`, W / 2, 198);
+
+      ctx.fillStyle = '#E06C5A';
+      ctx.font = 'bold 94px "Noto Serif SC", serif';
+      ctx.fillText(`${res.match_score}`, W / 2 - 22, 326);
+      ctx.fillStyle = '#C9BFA8';
+      ctx.font = '26px sans-serif';
+      ctx.fillText('/ 100 契合度', W / 2 + 88, 320);
+
+      ctx.fillStyle = '#F5E1A4';
+      ctx.font = '28px "Noto Serif SC", serif';
+      ctx.fillText(`${res.match_type}  ·  ${res.relation}`, W / 2, 384);
+
+      const quote = extractQuote(aiText, res.element_rel);
+      ctx.fillStyle = 'rgba(212, 175, 55, 0.09)';
+      ctx.fillRect(68, 430, W - 136, 150);
+      ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+      ctx.strokeRect(68, 430, W - 136, 150);
+      ctx.fillStyle = '#F5E1A4';
+      ctx.font = 'italic 26px "Noto Serif SC", serif';
+      wrapText(ctx, `「 ${quote} 」`, W / 2, 492, W - 180, 42, 3);
+
+      const rows = [
+        { k: '四象化学反应', v: res.element_rel },
+        { k: `${res.sign.name}（${res.sign.element}·${res.sign.modality}）`, v: res.sign.outer_inner },
+        { k: `${res.sign_b.name}（${res.sign_b.element}·${res.sign_b.modality}）`, v: res.sign_b.outer_inner },
+      ];
+      let y = 640;
+      ctx.textAlign = 'left';
+      rows.forEach((it) => {
+        ctx.fillStyle = '#D4AF37';
+        ctx.font = 'bold 23px "Noto Serif SC", serif';
+        ctx.fillText(`✦ ${it.k}`, 74, y);
+        y += 38;
+        ctx.fillStyle = '#EDE6D6';
+        ctx.font = '22px "PingFang SC", sans-serif';
+        y = wrapText(ctx, it.v, 74, y, W - 148, 35, 3) + 28;
+      });
+    } else {
+      ctx.fillStyle = '#F5E1A4';
+      ctx.font = 'bold 74px "Noto Serif SC", serif';
+      ctx.fillText(res.sign.symbol, W / 2, 204);
+
+      ctx.font = 'bold 46px "Noto Serif SC", serif';
+      ctx.fillText(`${res.sign.name} · ${res.sign.en_name}`, W / 2, 272);
+
+      ctx.fillStyle = '#C9BFA8';
+      ctx.font = '22px "PingFang SC", sans-serif';
+      const subLine = res.bazi_chart
+        ? `${res.name}  |  ${res.sign.element}·${res.sign.modality}  |  日主 ${res.bazi_chart.day_master}`
+        : `${res.name}  |  ${res.sign.element}·${res.sign.modality}  |  守护星：${res.sign.ruler}`;
+      ctx.fillText(subLine, W / 2, 322);
+
+      const quote = extractQuote(aiText, res.sign.outer_inner);
+      ctx.fillStyle = 'rgba(212, 175, 55, 0.09)';
+      ctx.fillRect(68, 366, W - 136, 146);
+      ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+      ctx.strokeRect(68, 366, W - 136, 146);
+      ctx.fillStyle = '#F5E1A4';
+      ctx.font = 'italic 26px "Noto Serif SC", serif';
+      wrapText(ctx, `「 ${quote} 」`, W / 2, 424, W - 180, 42, 3);
+
+      const rows = [
+        { k: '核心星象关键词', v: `${res.sign.keywords}（今日能量 ${res.today_score}/100）` },
+        { k: '外在人设 × 内在真实', v: res.sign.outer_inner },
+        { k: '感情恋爱密码', v: res.sign.love_style },
+        { k: '事业搞钱优势', v: res.sign.career_style },
+        { k: '开运幸运元素', v: `幸运色：${res.sign.lucky_color}  |  数字：${res.sign.lucky_num}  |  晶石：${res.sign.lucky_stone}` },
+      ];
+      let y = 574;
+      ctx.textAlign = 'left';
+      rows.forEach((it) => {
+        ctx.fillStyle = '#D4AF37';
+        ctx.font = 'bold 22px "Noto Serif SC", serif';
+        ctx.fillText(`✦ ${it.k}`, 74, y);
+        y += 34;
+        ctx.fillStyle = '#EDE6D6';
+        ctx.font = '21px "PingFang SC", sans-serif';
+        y = wrapText(ctx, it.v, 74, y, W - 148, 33, 2) + 22;
+      });
+    }
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#9E947E';
+    ctx.font = '21px sans-serif';
+    ctx.fillText(signature || '观星阁 · 五行算命大师 · 十二星座', W / 2, H - 64);
+  }
+
   function isTableRowLine(line) {
     return /^\|.*\|$/.test(line) && line.split('|').length >= 3;
   }
@@ -906,5 +1009,5 @@ window.ShareCard = (function () {
     ctx.fillText(signature || '观星阁 · 五行算命大师 · 仅供传统文化交流参考', W / 2, totalH - 58);
   }
 
-  return { renderPersonal, renderHepan, renderDailyCard, renderDivinationCard, renderLotCard, renderReadingPoster };
+  return { renderPersonal, renderHepan, renderDailyCard, renderDivinationCard, renderLotCard, renderConstellationCard, renderReadingPoster };
 })();

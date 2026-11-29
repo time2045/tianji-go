@@ -1864,6 +1864,49 @@ select option {
   color: var(--text-sub);
 }
 
+/* 十二星座星符宫格 */
+.zodiac-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.zodiac-item {
+  border: 1px solid rgba(212, 175, 55, 0.2);
+  background: rgba(10, 12, 18, 0.78);
+  border-radius: 11px;
+  padding: 9px 4px;
+  text-align: center;
+  cursor: pointer;
+  color: var(--text-main);
+  transition: border-color 0.2s, background 0.2s, transform 0.15s;
+}
+.zodiac-item:hover {
+  border-color: rgba(212, 175, 55, 0.48);
+  transform: translateY(-1px);
+}
+.zodiac-item.active {
+  border-color: var(--gold);
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.24), rgba(212, 175, 55, 0.08));
+  box-shadow: 0 0 14px rgba(212, 175, 55, 0.22);
+}
+.z-sym {
+  display: block;
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--gold-bright);
+  margin-bottom: 2px;
+}
+.z-name {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.z-elem {
+  display: block;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
 /* 移动端深度适配 */
 @media (max-width: 720px) {
   .hero {
@@ -1890,6 +1933,16 @@ select option {
     gap: 6px;
     padding: 6px;
     border-radius: 16px;
+  }
+  .mode-tabs-5 .mode-tab:last-child {
+    grid-column: 1 / -1;
+  }
+  .zodiac-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .zodiac-item {
+    padding: 8px 3px;
   }
   .mode-tab {
     justify-content: center;
