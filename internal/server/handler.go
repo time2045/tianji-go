@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -234,6 +235,14 @@ func (s *Server) logUserInput(r *http.Request, recType, typeLabel string, profil
 		initLoc = cfCountry
 	}
 
+	rawSrc := strings.TrimSpace(r.Header.Get("X-Source"))
+	if decoded, err := url.QueryUnescape(rawSrc); err == nil {
+		rawSrc = strings.TrimSpace(decoded)
+	}
+	screenInfo := strings.TrimSpace(r.Header.Get("X-Screen"))
+	screenInfo = strings.Replace(screenInfo, "Mobile ", "手机 · ", 1)
+	screenInfo = strings.Replace(screenInfo, "Desktop ", "电脑 · ", 1)
+
 	id, _ := s.store.InsertRecord(store.Record{
 		RecordType:    recType,
 		TypeLabel:     typeLabel,
@@ -249,9 +258,9 @@ func (s *Server) logUserInput(r *http.Request, recType, typeLabel string, profil
 		AIModel:       s.llmClient.Model(),
 		IP:            ip,
 		IPLocation:    initLoc,
-		Source:        strings.TrimSpace(r.Header.Get("X-Source")),
+		Source:        rawSrc,
 		VisitorID:     strings.TrimSpace(r.Header.Get("X-Visitor-Id")),
-		ScreenInfo:    strings.TrimSpace(r.Header.Get("X-Screen")),
+		ScreenInfo:    screenInfo,
 		ClientTZ:      strings.TrimSpace(r.Header.Get("X-Timezone")),
 		Browser:       store.ParseBrowser(ua),
 		UserAgent:     ua,

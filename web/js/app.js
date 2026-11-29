@@ -30,16 +30,21 @@
     }
   }
 
+  function toHeaderSafe(str) {
+    return String(str || '').replace(/[^\x20-\x7E]/g, '').trim();
+  }
+
   function getClientMetaHeaders() {
     const isMobile = window.innerWidth <= 720;
-    const screenInfo = `${isMobile ? '手机' : '电脑'} · ${window.innerWidth}x${window.innerHeight}`;
+    const screenInfo = `${isMobile ? 'Mobile' : 'Desktop'} ${window.innerWidth}x${window.innerHeight}`;
     let tz = '';
     try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) {}
+    const src = getVisitSource();
     return {
-      'X-Visitor-Id': getVisitorId(),
-      'X-Source': getVisitSource(),
+      'X-Visitor-Id': toHeaderSafe(getVisitorId()),
+      'X-Source': src ? encodeURIComponent(src) : '',
       'X-Screen': screenInfo,
-      'X-Timezone': tz,
+      'X-Timezone': toHeaderSafe(tz),
     };
   }
 
