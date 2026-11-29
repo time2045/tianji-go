@@ -1928,14 +1928,21 @@ select option {
   }
   .mode-tabs {
     width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 6px;
     padding: 6px;
     border-radius: 16px;
   }
-  .mode-tabs-5 .mode-tab:last-child {
-    grid-column: 1 / -1;
+  .mode-tab {
+    flex: 0 0 calc((100% - 12px) / 3);
+    justify-content: center;
+    padding: 9px 4px;
+    font-size: 12.5px;
+    border-radius: 11px;
+    min-height: 38px;
+    white-space: nowrap;
   }
   .zodiac-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1943,13 +1950,6 @@ select option {
   }
   .zodiac-item {
     padding: 8px 3px;
-  }
-  .mode-tab {
-    justify-content: center;
-    padding: 10px 8px;
-    font-size: 13.5px;
-    border-radius: 11px;
-    min-height: 40px;
   }
   .form-grid, .hepan-columns, .wuxing-panel, .hepan-metrics, .daily-grid {
     grid-template-columns: 1fr;
