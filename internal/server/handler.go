@@ -98,7 +98,46 @@ func clientIP(r *http.Request) string {
 	return strings.TrimSpace(r.RemoteAddr)
 }
 
-func (s *Server) logUserInput(r *http.Request, recType, typeLabel, summary string, inputObj any, resultSummary string) int64 {
+type userProfileMeta struct {
+	UserName   string `json:"user_name"`
+	UserGender string `json:"user_gender"`
+	UserAge    string `json:"user_age"`
+	BirthSolar string `json:"birth_solar"`
+	BirthLunar string `json:"birth_lunar"`
+	Zodiac     string `json:"zodiac"`
+}
+
+func calcAgeStr(solarDate string) string {
+	var y, m, d int
+	if _, err := fmt.Sscanf(solarDate, "%d年%d月%d日", &y, &m, &d); err != nil || y < 1900 {
+		return ""
+	}
+	now := time.Now().In(time.FixedZone("CST", 8*3600))
+	age := now.Year() - y
+	if int(now.Month()) < m || (int(now.Month()) == m && now.Day() < d) {
+		age--
+	}
+	if age < 0 {
+		age = 0
+	}
+	return fmt.Sprintf("%d岁", age)
+}
+
+func profileFromChart(c *bazi.ChartResult) userProfileMeta {
+	if c == nil {
+		return userProfileMeta{}
+	}
+	return userProfileMeta{
+		UserName:   c.Name,
+		UserGender: c.Gender,
+		UserAge:    calcAgeStr(c.SolarDate),
+		BirthSolar: c.SolarDate,
+		BirthLunar: c.LunarDate,
+		Zodiac:     c.Zodiac,
+	}
+}
+
+func (s *Server) logUserInput(r *http.Request, recType, typeLabel string, profile userProfileMeta, summary string, inputObj any, resultSummary string) int64 {
 	if s.store == nil {
 		return 0
 	}
@@ -107,6 +146,12 @@ func (s *Server) logUserInput(r *http.Request, recType, typeLabel, summary strin
 	id, _ := s.store.InsertRecord(store.Record{
 		RecordType:    recType,
 		TypeLabel:     typeLabel,
+		UserName:      profile.UserName,
+		UserGender:    profile.UserGender,
+		UserAge:       profile.UserAge,
+		BirthSolar:    profile.BirthSolar,
+		BirthLunar:    profile.BirthLunar,
+		Zodiac:        profile.Zodiac,
 		Summary:       summary,
 		InputJSON:     string(rawJSON),
 		ResultSummary: resultSummary,
@@ -169,11 +214,11 @@ func (s *Server) handleBaziInterpret(w http.ResponseWriter, r *http.Request) {
 	if focus == "" {
 		focus = "综合"
 	}
-	summary := fmt.Sprintf("%s · %s · %s · 关注:%s", chart.Name, chart.Gender, chart.SolarDate, focus)
+	summary := fmt.Sprintf("关注:%s", focus)
 	resSummary := fmt.Sprintf("%s %s %s %s｜%s｜喜用:%s",
 		chart.Pillars[0].GanZhi, chart.Pillars[1].GanZhi, chart.Pillars[2].GanZhi, chart.Pillars[3].GanZhi,
 		chart.Strength, strings.Join(chart.Favorable, "、"))
-	recID := s.logUserInput(r, "bazi", "八字精批", summary, req, resSummary)
+	recID := s.logUserInput(r, "bazi", "八字精批", profileFromChart(chart), summary, req, resSummary)
 
 	s.streamSSE(w, r, recID, "chart", map[string]any{
 		"chart":   chart,
@@ -227,8 +272,8 @@ func (s *Server) handleBaziNaming(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	summary := fmt.Sprintf("%s · %s · 姓氏:%s · 风格:%s", chart.Name, req.Mode, req.Surname, req.Style)
-	recID := s.logUserInput(r, "naming", "五行赐名", summary, req, "喜用:"+strings.Join(chart.Favorable, "、"))
+	summary := fmt.Sprintf("模式:%s · 姓氏:%s · 风格:%s", req.Mode, req.Surname, req.Style)
+	recID := s.logUserInput(r, "naming", "五行赐名", profileFromChart(chart), summary, req, "喜用:"+strings.Join(chart.Favorable, "、"))
 	msgs := prompt.BuildNamingMessages(chart, req.Mode, req.Surname, req.Style)
 	s.streamSSE(w, r, recID, "chart", map[string]any{
 		"chart": chart,
@@ -251,9 +296,19 @@ func (s *Server) handleHepanAnalyze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	summary := fmt.Sprintf("%s(%s) × %s(%s) · %s", hp.PersonA.Name, hp.PersonA.Gender, hp.PersonB.Name, hp.PersonB.Gender, hp.Relation)
+	profA := profileFromChart(hp.PersonA)
+	profB := profileFromChart(hp.PersonB)
+	hepanProfile := userProfileMeta{
+		UserName:   hp.PersonA.Name + " × " + hp.PersonB.Name,
+		UserGender: hp.PersonA.Gender + " × " + hp.PersonB.Gender,
+		UserAge:    profA.UserAge + " × " + profB.UserAge,
+		BirthSolar: hp.PersonA.SolarDate + " | " + hp.PersonB.SolarDate,
+		BirthLunar: hp.PersonA.LunarDate + " | " + hp.PersonB.LunarDate,
+		Zodiac:     hp.PersonA.Zodiac + " × " + hp.PersonB.Zodiac,
+	}
+	summary := fmt.Sprintf("关系:%s", hp.Relation)
 	resSummary := fmt.Sprintf("契合度 %d/100｜%s", hp.Score, hp.MatchType)
-	recID := s.logUserInput(r, "hepan", "缘分合盘", summary, req, resSummary)
+	recID := s.logUserInput(r, "hepan", "缘分合盘", hepanProfile, summary, req, resSummary)
 
 	s.streamSSE(w, r, recID, "hepan", map[string]any{
 		"hepan":   hp,
@@ -276,7 +331,7 @@ func (s *Server) handleDivinationCast(w http.ResponseWriter, r *http.Request) {
 		res.Question, res.MainHex.Name, res.MutualHex.Name, res.ChangedHex.Name, res.MovingLineStr, res.TiYongRel)
 	summary := fmt.Sprintf("[%s] %s", res.Category, res.Question)
 	resSummary := fmt.Sprintf("%s之%s｜%s｜%s", res.MainHex.Name, res.ChangedHex.Name, res.MovingLineStr, res.Tendency)
-	recID := s.logUserInput(r, "divination", "周易起卦", summary, req, resSummary)
+	recID := s.logUserInput(r, "divination", "周易起卦", userProfileMeta{}, summary, req, resSummary)
 
 	s.streamSSE(w, r, recID, "divination", map[string]any{
 		"divination": res,
@@ -303,7 +358,7 @@ func (s *Server) handleLotDraw(w http.ResponseWriter, r *http.Request) {
 	}
 	summary := fmt.Sprintf("[%s] %s", req.Category, qText)
 	resSummary := fmt.Sprintf("%s（%s）", lot.Title, lot.Level)
-	recID := s.logUserInput(r, "lot", "观星灵签", summary, req, resSummary)
+	recID := s.logUserInput(r, "lot", "观星灵签", userProfileMeta{}, summary, req, resSummary)
 
 	s.streamSSE(w, r, recID, "lot", map[string]any{
 		"lot":      lot,
@@ -314,9 +369,10 @@ func (s *Server) handleLotDraw(w http.ResponseWriter, r *http.Request) {
 }
 
 type chatReq struct {
-	Context  string        `json:"context"`
-	History  []llm.Message `json:"history"`
-	Question string        `json:"question"`
+	Context  string          `json:"context"`
+	History  []llm.Message   `json:"history"`
+	Question string          `json:"question"`
+	Profile  userProfileMeta `json:"profile"`
 }
 
 func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
@@ -338,8 +394,12 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	recID := s.logUserInput(r, "chat", "大师追问", strings.TrimSpace(req.Question), map[string]any{
+	if req.Profile.UserAge == "" && req.Profile.BirthSolar != "" {
+		req.Profile.UserAge = calcAgeStr(req.Profile.BirthSolar)
+	}
+	recID := s.logUserInput(r, "chat", "大师追问", req.Profile, strings.TrimSpace(req.Question), map[string]any{
 		"question": req.Question,
+		"profile":  req.Profile,
 		"context":  req.Context,
 	}, "追问对话")
 	msgs := prompt.BuildFollowupMessages(req.Context, req.History, req.Question)

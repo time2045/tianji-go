@@ -81,9 +81,11 @@
                 <th>ID</th>
                 <th>时间</th>
                 <th>类型</th>
-                <th>用户输入摘要</th>
-                <th>IP 地址</th>
-                <th>浏览器 / 设备</th>
+                <th>姓名</th>
+                <th>性别 / 年龄 / 生肖</th>
+                <th>生日（公历 / 农历）</th>
+                <th>内容摘要</th>
+                <th>IP / 设备</th>
                 <th>操作</th>
               </tr>
             </thead>
@@ -163,23 +165,30 @@
       function renderTable(list, total) {
         $('rec-total').textContent = `当前展示 ${list.length} 条，共匹配 ${total} 条记录`;
         if (!list.length) {
-          $('rec-tbody').innerHTML = '<tr><td colspan="7" style="text-align:center;color:#706a5f;padding:24px;">暂无测算记录</td></tr>';
+          $('rec-tbody').innerHTML = '<tr><td colspan="9" style="text-align:center;color:#706a5f;padding:24px;">暂无测算记录</td></tr>';
           return;
         }
-        $('rec-tbody').innerHTML = list.map((r, idx) => `
+        $('rec-tbody').innerHTML = list.map((r, idx) => {
+          const basic = [r.user_gender, r.user_age, r.zodiac ? `属${r.zodiac}` : ''].filter(Boolean).join(' · ') || '—';
+          const birth = r.birth_solar
+            ? `${esc(r.birth_solar)}${r.birth_lunar ? `<br><span style="color:#8f8776;font-size:11.5px;">农历 ${esc(r.birth_lunar)}</span>` : ''}`
+            : '—';
+          return `
           <tr>
             <td>#${r.id}</td>
             <td style="white-space:nowrap;">${esc(r.created_at)}</td>
             <td><span class="type-badge">${esc(r.type_label)}</span></td>
-            <td>${esc(r.summary)}</td>
-            <td style="white-space:nowrap;">${esc(r.ip)}</td>
-            <td style="white-space:nowrap;">${esc(r.browser)}</td>
+            <td style="white-space:nowrap;color:#f5e1a4;font-weight:600;">${esc(r.user_name || '—')}</td>
+            <td style="white-space:nowrap;">${esc(basic)}</td>
+            <td style="min-width:165px;">${birth}</td>
+            <td style="max-width:220px;">${esc(r.summary)}</td>
+            <td style="white-space:nowrap;">${esc(r.ip)}<br><span style="color:#8f8776;font-size:11.5px;">${esc(r.browser)}</span></td>
             <td style="white-space:nowrap;">
               <button type="button" class="btn-mini-export" data-idx="${idx}" data-act="view">详情</button>
               <button type="button" class="btn-mini-export" data-id="${r.id}" data-act="del" style="margin-left:4px;color:#f06a5a;">删除</button>
             </td>
-          </tr>
-        `).join('');
+          </tr>`;
+        }).join('');
 
         $('rec-tbody').querySelectorAll('button').forEach((btn) => {
           btn.addEventListener('click', async () => {
@@ -200,10 +209,15 @@
         let prettyInput = r.input_json;
         try { prettyInput = JSON.stringify(JSON.parse(r.input_json), null, 2); } catch (_) {}
         $('detail-body').innerHTML = `
-          <div style="font-size:13px;color:#a89f8d;margin-bottom:10px;">
-            时间：${esc(r.created_at)} ｜ IP：${esc(r.ip)} ｜ 设备：${esc(r.browser)}
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px;background:rgba(212,175,55,0.07);border:1px solid rgba(212,175,55,0.22);border-radius:10px;padding:12px;font-size:13px;">
+            <div><span style="color:#a89f8d;">姓名：</span><strong style="color:#f5e1a4;">${esc(r.user_name || '—')}</strong></div>
+            <div><span style="color:#a89f8d;">性别 / 年龄：</span>${esc([r.user_gender, r.user_age, r.zodiac ? `属${r.zodiac}` : ''].filter(Boolean).join(' · ') || '—')}</div>
+            <div style="grid-column:1/-1;"><span style="color:#a89f8d;">公历生日：</span>${esc(r.birth_solar || '—')}</div>
+            <div style="grid-column:1/-1;"><span style="color:#a89f8d;">农历生日：</span>${esc(r.birth_lunar || '—')}</div>
+            <div><span style="color:#a89f8d;">时间：</span>${esc(r.created_at)}</div>
+            <div><span style="color:#a89f8d;">IP / 设备：</span>${esc(r.ip)}（${esc(r.browser)}）</div>
           </div>
-          <div class="metric-k">用户输入摘要</div>
+          <div class="metric-k">内容摘要</div>
           <div class="detail-pre">${esc(r.summary)}</div>
           <div class="metric-k">排盘 / 起卦摘要</div>
           <div class="detail-pre">${esc(r.result_summary || '—')}</div>

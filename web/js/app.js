@@ -1110,11 +1110,33 @@
       }
     }, 1000);
 
+    let chatProfile = {};
+    if (state.currentChart) {
+      chatProfile = {
+        user_name: state.currentChart.name,
+        user_gender: state.currentChart.gender,
+        birth_solar: state.currentChart.solar_date,
+        birth_lunar: state.currentChart.lunar_date,
+        zodiac: state.currentChart.zodiac,
+      };
+    } else if (state.currentHepan) {
+      const a = state.currentHepan.person_a;
+      const b = state.currentHepan.person_b;
+      chatProfile = {
+        user_name: `${a.name} × ${b.name}`,
+        user_gender: `${a.gender} × ${b.gender}`,
+        birth_solar: `${a.solar_date} | ${b.solar_date}`,
+        birth_lunar: `${a.lunar_date} | ${b.lunar_date}`,
+        zodiac: `${a.zodiac} × ${b.zodiac}`,
+      };
+    }
+
     try {
       await fetchSSE('/api/chat', {
         context: state.currentContext,
         history: state.chatHistory,
         question,
+        profile: chatProfile,
       }, {
         status: (s) => {
           if (!reply) {

@@ -15,12 +15,18 @@ import (
 
 var cstLoc = time.FixedZone("CST", 8*3600)
 
-// Record 单条用户测算/追问记录
+// Record 单条用户测算/追问完整记录
 type Record struct {
 	ID            int64  `json:"id"`
 	CreatedAt     string `json:"created_at"`
 	RecordType    string `json:"record_type"`
 	TypeLabel     string `json:"type_label"`
+	UserName      string `json:"user_name"`
+	UserGender    string `json:"user_gender"`
+	UserAge       string `json:"user_age"`
+	BirthSolar    string `json:"birth_solar"`
+	BirthLunar    string `json:"birth_lunar"`
+	Zodiac        string `json:"zodiac"`
 	Summary       string `json:"summary"`
 	InputJSON     string `json:"input_json"`
 	ResultSummary string `json:"result_summary"`
@@ -77,6 +83,12 @@ func openPostgres(dsn string) (*Store, error) {
 		created_at TEXT NOT NULL,
 		record_type TEXT NOT NULL,
 		type_label TEXT NOT NULL,
+		user_name TEXT NOT NULL DEFAULT '',
+		user_gender TEXT NOT NULL DEFAULT '',
+		user_age TEXT NOT NULL DEFAULT '',
+		birth_solar TEXT NOT NULL DEFAULT '',
+		birth_lunar TEXT NOT NULL DEFAULT '',
+		zodiac TEXT NOT NULL DEFAULT '',
 		summary TEXT NOT NULL,
 		input_json TEXT NOT NULL,
 		result_summary TEXT NOT NULL DEFAULT '',
@@ -87,6 +99,12 @@ func openPostgres(dsn string) (*Store, error) {
 		referer TEXT NOT NULL DEFAULT '',
 		accept_lang TEXT NOT NULL DEFAULT ''
 	);
+	ALTER TABLE records ADD COLUMN IF NOT EXISTS user_name TEXT NOT NULL DEFAULT '';
+	ALTER TABLE records ADD COLUMN IF NOT EXISTS user_gender TEXT NOT NULL DEFAULT '';
+	ALTER TABLE records ADD COLUMN IF NOT EXISTS user_age TEXT NOT NULL DEFAULT '';
+	ALTER TABLE records ADD COLUMN IF NOT EXISTS birth_solar TEXT NOT NULL DEFAULT '';
+	ALTER TABLE records ADD COLUMN IF NOT EXISTS birth_lunar TEXT NOT NULL DEFAULT '';
+	ALTER TABLE records ADD COLUMN IF NOT EXISTS zodiac TEXT NOT NULL DEFAULT '';
 	CREATE INDEX IF NOT EXISTS idx_records_created_at ON records(created_at DESC);
 	CREATE INDEX IF NOT EXISTS idx_records_type ON records(record_type);
 	CREATE INDEX IF NOT EXISTS idx_records_ip ON records(ip);
@@ -119,6 +137,12 @@ func openSQLite(dbPath string) (*Store, error) {
 		created_at TEXT NOT NULL,
 		record_type TEXT NOT NULL,
 		type_label TEXT NOT NULL,
+		user_name TEXT NOT NULL DEFAULT '',
+		user_gender TEXT NOT NULL DEFAULT '',
+		user_age TEXT NOT NULL DEFAULT '',
+		birth_solar TEXT NOT NULL DEFAULT '',
+		birth_lunar TEXT NOT NULL DEFAULT '',
+		zodiac TEXT NOT NULL DEFAULT '',
 		summary TEXT NOT NULL,
 		input_json TEXT NOT NULL,
 		result_summary TEXT NOT NULL DEFAULT '',
@@ -137,6 +161,10 @@ func openSQLite(dbPath string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("初始化 SQLite 数据表失败: %w", err)
 	}
+	// 兼容旧版 SQLite 表平滑加字段（已存在则自动忽略）
+	for _, col := range []string{"user_name", "user_gender", "user_age", "birth_solar", "birth_lunar", "zodiac"} {
+		_, _ = db.Exec(fmt.Sprintf(`ALTER TABLE records ADD COLUMN %s TEXT NOT NULL DEFAULT ''`, col))
+	}
 	return &Store{db: db, isPostgres: false, label: "SQLite (" + dbPath + ")"}, nil
 }
 
@@ -154,7 +182,6 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
-// rebind 在 PostgreSQL 模式下将 ? 占位符自动转换为 $1, $2, ...
 func (s *Store) rebind(query string) string {
 	if !s.isPostgres {
 		return query
@@ -181,20 +208,24 @@ func (s *Store) InsertRecord(r Record) (int64, error) {
 		r.CreatedAt = time.Now().In(cstLoc).Format("2006-01-02 15:04:05")
 	}
 	baseSQL := `
-		INSERT INTO records (created_at, record_type, type_label, summary, input_json, result_summary, ai_reply, ip, browser, user_agent, referer, accept_lang)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		INSERT INTO records (created_at, record_type, type_label, user_name, user_gender, user_age, birth_solar, birth_lunar, zodiac, summary, input_json, result_summary, ai_reply, ip, browser, user_agent, referer, accept_lang)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 	if s.isPostgres {
 		var id int64
 		err := s.db.QueryRow(s.rebind(baseSQL+" RETURNING id"),
-			r.CreatedAt, r.RecordType, r.TypeLabel, r.Summary, r.InputJSON, r.ResultSummary, r.AIReply,
+			r.CreatedAt, r.RecordType, r.TypeLabel,
+			r.UserName, r.UserGender, r.UserAge, r.BirthSolar, r.BirthLunar, r.Zodiac,
+			r.Summary, r.InputJSON, r.ResultSummary, r.AIReply,
 			r.IP, r.Browser, r.UserAgent, r.Referer, r.AcceptLang,
 		).Scan(&id)
 		return id, err
 	}
 
 	res, err := s.db.Exec(baseSQL,
-		r.CreatedAt, r.RecordType, r.TypeLabel, r.Summary, r.InputJSON, r.ResultSummary, r.AIReply,
+		r.CreatedAt, r.RecordType, r.TypeLabel,
+		r.UserName, r.UserGender, r.UserAge, r.BirthSolar, r.BirthLunar, r.Zodiac,
+		r.Summary, r.InputJSON, r.ResultSummary, r.AIReply,
 		r.IP, r.Browser, r.UserAgent, r.Referer, r.AcceptLang,
 	)
 	if err != nil {
@@ -262,8 +293,8 @@ func (s *Store) QueryRecords(recordType, keyword string, limit, offset int) ([]R
 	}
 	if kw := strings.TrimSpace(keyword); kw != "" {
 		like := "%" + kw + "%"
-		conds = append(conds, "(summary LIKE ? OR input_json LIKE ? OR ip LIKE ? OR browser LIKE ? OR result_summary LIKE ?)")
-		args = append(args, like, like, like, like, like)
+		conds = append(conds, "(user_name LIKE ? OR user_gender LIKE ? OR user_age LIKE ? OR birth_solar LIKE ? OR birth_lunar LIKE ? OR zodiac LIKE ? OR summary LIKE ? OR input_json LIKE ? OR ip LIKE ? OR browser LIKE ?)")
+		args = append(args, like, like, like, like, like, like, like, like, like, like)
 	}
 
 	where := ""
@@ -274,7 +305,7 @@ func (s *Store) QueryRecords(recordType, keyword string, limit, offset int) ([]R
 	var total int
 	_ = s.db.QueryRow(s.rebind("SELECT COUNT(*) FROM records"+where), args...).Scan(&total)
 
-	query := `SELECT id, created_at, record_type, type_label, summary, input_json, result_summary, ai_reply, ip, browser, user_agent, referer, accept_lang
+	query := `SELECT id, created_at, record_type, type_label, user_name, user_gender, user_age, birth_solar, birth_lunar, zodiac, summary, input_json, result_summary, ai_reply, ip, browser, user_agent, referer, accept_lang
 		FROM records` + where + ` ORDER BY id DESC LIMIT ? OFFSET ?`
 	qArgs := append(append([]any{}, args...), limit, offset)
 
@@ -288,8 +319,9 @@ func (s *Store) QueryRecords(recordType, keyword string, limit, offset int) ([]R
 	for rows.Next() {
 		var r Record
 		if err := rows.Scan(
-			&r.ID, &r.CreatedAt, &r.RecordType, &r.TypeLabel, &r.Summary,
-			&r.InputJSON, &r.ResultSummary, &r.AIReply,
+			&r.ID, &r.CreatedAt, &r.RecordType, &r.TypeLabel,
+			&r.UserName, &r.UserGender, &r.UserAge, &r.BirthSolar, &r.BirthLunar, &r.Zodiac,
+			&r.Summary, &r.InputJSON, &r.ResultSummary, &r.AIReply,
 			&r.IP, &r.Browser, &r.UserAgent, &r.Referer, &r.AcceptLang,
 		); err != nil {
 			continue

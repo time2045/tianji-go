@@ -42,13 +42,15 @@ html, body {
   display: none !important;
 }
 
-/* 背景氛围与双层旋转星轨 */
+/* 背景氛围与双层旋转星轨（独立合成层，避免触发前景选项重绘闪烁） */
 .bg-ambient {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
+  contain: layout paint style;
+  transform: translateZ(0);
 }
 
 .starfield {
@@ -56,15 +58,16 @@ html, body {
   inset: 0;
   width: 100%;
   height: 100%;
-  opacity: 0.85;
+  opacity: 0.72;
 }
 
 .orb {
   position: absolute;
   border-radius: 50%;
   filter: blur(95px);
-  opacity: 0.28;
-  animation: orbBreath 10s ease-in-out infinite alternate;
+  opacity: 0.24;
+  will-change: transform;
+  animation: orbBreath 12s ease-in-out infinite alternate;
 }
 
 .orb-1 {
@@ -105,31 +108,35 @@ html, body {
   height: 720px;
   top: -220px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate3d(-50%, 0, 0);
+  will-change: transform;
+  opacity: 0.65;
 }
 
 .astrolabe-outer {
-  animation: slowSpin 110s linear infinite;
+  animation: slowSpin 130s linear infinite;
 }
 
 .astrolabe-inner {
-  animation: slowSpinReverse 75s linear infinite;
+  animation: slowSpinReverse 90s linear infinite;
 }
 
 @keyframes slowSpin {
-  from { transform: translateX(-50%) rotate(0deg); }
-  to { transform: translateX(-50%) rotate(360deg); }
+  from { transform: translate3d(-50%, 0, 0) rotate(0deg); }
+  to { transform: translate3d(-50%, 0, 0) rotate(360deg); }
 }
 
 @keyframes slowSpinReverse {
-  from { transform: translateX(-50%) rotate(360deg); }
-  to { transform: translateX(-50%) rotate(0deg); }
+  from { transform: translate3d(-50%, 0, 0) rotate(360deg); }
+  to { transform: translate3d(-50%, 0, 0) rotate(0deg); }
 }
 
-/* 主容器 */
+/* 主容器（独立合成层，彻底杜绝前景选项随背景动画闪烁） */
 .app-shell {
   position: relative;
   z-index: 1;
+  isolation: isolate;
+  transform: translateZ(0);
   max-width: 900px;
   margin: 0 auto;
   padding: 24px 14px calc(56px + env(safe-area-inset-bottom, 0px));
@@ -426,19 +433,19 @@ html, body {
   color: var(--gold);
 }
 
-/* 通用暗黑鎏金卡片 */
+/* 通用暗黑鎏金卡片（去除高层动态 backdrop-filter 重绘，防止背后旋转线条引起选项闪烁） */
 .card {
   position: relative;
-  background: linear-gradient(165deg, rgba(22, 25, 36, 0.88) 0%, rgba(13, 15, 22, 0.92) 100%);
+  background: linear-gradient(165deg, rgba(20, 23, 33, 0.96) 0%, rgba(12, 14, 21, 0.98) 100%);
   border: 1px solid rgba(212, 175, 55, 0.22);
   border-radius: 18px;
   padding: 24px;
-  backdrop-filter: blur(18px);
   box-shadow:
     0 18px 46px rgba(0, 0, 0, 0.55),
     0 0 0 1px rgba(255, 238, 190, 0.04) inset,
     0 1px 0 rgba(245, 225, 164, 0.22) inset;
   margin-bottom: 20px;
+  transform: translateZ(0);
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 .card:hover {
