@@ -2374,18 +2374,20 @@ select option {
   100% { opacity: 1; transform: translateX(-50%) translateY(-18px) scale(1); }
 }
 
-/* 2. 韦特塔罗亲手抽牌 + 3D 翻牌 */
+/* 2. 韦特塔罗亲手抽牌 + 3D 翻牌（响应式7列自适应，绝不撑破手机边界） */
 .tarot-pick-stage {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 6px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 12px 2px;
   perspective: 800px;
 }
 .tarot-back-card {
-  width: 56px;
-  height: 88px;
+  width: 100%;
+  aspect-ratio: 5 / 8;
   border: none;
   background: transparent;
   padding: 0;
@@ -2645,4 +2647,48 @@ select option {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 12px;
+}
+
+.field {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 720px) {
+  .form-grid, .hepan-columns, .wuxing-panel, .hepan-metrics, .daily-grid, .bb-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tarot-pick-stage {
+    gap: 5px;
+  }
+  .tb-front, .tb-flipped {
+    font-size: 16px;
+  }
+  .sub-tabs {
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .sub-tab {
+    padding: 6px 12px;
+    font-size: 12.5px;
+  }
+  .tarot-grid {
+    gap: 8px;
+  }
+  .tarot-card-item {
+    padding: 12px 6px;
+  }
+  .tarot-symbol {
+    font-size: 32px;
+    margin: 8px 0;
+  }
+  .tarot-name {
+    font-size: 15px;
+  }
+  .tarot-en {
+    font-size: 10px;
+  }
+  .tarot-key {
+    font-size: 11px;
+  }
 }
