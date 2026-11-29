@@ -91,6 +91,25 @@
       <div class="sub-tabs" id="sub-tabs" role="tablist"></div>
     </header>
 
+    <!-- 首页「我的今日星运」常驻小卡片（检测到本地档案后自动亮出，零耗时） -->
+    <section id="home-daily-bar" class="home-daily-bar hidden">
+      <div class="hd-left">
+        <span class="seal small">日运</span>
+        <div class="hd-info">
+          <div class="hd-title" id="hd-title"></div>
+          <div class="hd-sub" id="hd-sub"></div>
+        </div>
+      </div>
+      <div class="hd-actions">
+        <button type="button" id="btn-hd-card" class="btn-mini-export">✦ 领今日日签</button>
+      </div>
+    </section>
+
+    <!-- 好友受邀合盘温馨横幅（通过 ?invite=... 打开时展示） -->
+    <section id="invite-banner" class="invite-banner hidden">
+      <div class="invite-banner-text" id="invite-banner-text"></div>
+    </section>
+
     <!-- 个人排盘表单 -->
     <section id="panel-personal" class="card form-card">
       <div class="card-corner tl"></div>
@@ -259,6 +278,9 @@
         <span class="btn-glow"></span>
         <span>双盘合参 · 测算缘分契合度</span>
       </button>
+      <div class="invite-cta-row">
+        <button type="button" id="btn-invite-hepan" class="btn-invite-link">💌 不知道 TA 生日？先填第一位资料，生成专属链接邀 TA 来测</button>
+      </div>
     </section>
 
     <!-- 十二星座精析 / 配对表单 -->
@@ -396,6 +418,9 @@
         <span class="btn-glow"></span>
         <span>观星起盘 · 解锁专属星语</span>
       </button>
+      <div class="invite-cta-row c-only-match hidden">
+        <button type="button" id="btn-invite-conmatch" class="btn-invite-link">💌 邀 TA 测星座配对：先填第一位信息，复制专属邀请链接发给 TA</button>
+      </div>
     </section>
 
     <!-- 韦特塔罗（三张牌阵：过去 · 现在 · 未来）表单 -->
@@ -658,6 +683,58 @@
       </div>
     </section>
 
+    <!-- 周公解梦 · 梦境破译面板 -->
+    <section id="panel-dream" class="card form-card hidden">
+      <div class="card-corner tl"></div>
+      <div class="card-corner tr"></div>
+      <div class="card-corner bl"></div>
+      <div class="card-corner br"></div>
+
+      <div class="form-grid">
+        <div class="field field-full">
+          <label>醒来时的感受</label>
+          <div class="pill-group" id="dr-mood-group">
+            <button type="button" class="pill active" data-value="惊醒不安">惊醒不安</button>
+            <button type="button" class="pill" data-value="温暖甜蜜">温暖甜蜜</button>
+            <button type="button" class="pill" data-value="怀念怅然">怀念怅然</button>
+            <button type="button" class="pill" data-value="奇幻诡异">奇幻诡异</button>
+          </div>
+        </div>
+
+        <div class="field field-full">
+          <label>常见梦境快捷填入（点一下直接带入）</label>
+          <div class="quick-questions" id="dr-quick-tags" style="margin-bottom:0;">
+            <button type="button" class="quick-q" data-dream="梦到前任重新出现，我们像以前一样聊天但醒来很恍惚">梦到前任</button>
+            <button type="button" class="quick-q" data-dream="梦到自己掉牙了，没有流血但心里特别慌">梦到掉牙</button>
+            <button type="button" class="quick-q" data-dream="梦到考试迟到或者一直在赶车却怎么都赶不上">考试/赶车</button>
+            <button type="button" class="quick-q" data-dream="梦到一条色彩斑斓的蛇从身边游过">梦到蛇</button>
+            <button type="button" class="quick-q" data-dream="梦到自己在夜空里自由飞翔，俯瞰灯火">梦到飞翔</button>
+            <button type="button" class="quick-q" data-dream="梦到在熟悉又陌生的建筑里一直迷路找不到出口">梦到迷路</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>你的称呼（选填）</label>
+          <input type="text" id="dr-name" placeholder="如：林青云 / 有缘人" maxlength="16" />
+        </div>
+
+        <div class="field">
+          <label>破译方式</label>
+          <div class="tarot-hint-box">融合传统《周公解梦》古法意象与现代潜意识心理分析，温暖破译不恐吓</div>
+        </div>
+
+        <div class="field field-full">
+          <label>简单描述你昨晚梦到的画面或片段</label>
+          <input type="text" id="dr-content" placeholder="例如：昨晚梦到在下大雨的站台遇到很久没见的朋友..." maxlength="200" />
+        </div>
+      </div>
+
+      <button type="button" id="btn-dream-submit" class="btn-primary">
+        <span class="btn-glow"></span>
+        <span>🌙 破译梦境 · 周公解梦 × 潜意识分析</span>
+      </button>
+    </section>
+
     <!-- 结果展示区域 -->
     <main id="result-area" class="result-area hidden">
       <!-- 个人命盘卡片 -->
@@ -787,6 +864,20 @@
           </button>
         </div>
         <div id="lot-body"></div>
+      </section>
+
+      <!-- 周公解梦展示卡片 -->
+      <section id="dream-card" class="card chart-card hidden">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title" id="dream-title">周公解梦 · 梦境手账</h2>
+            <p class="section-meta" id="dream-meta"></p>
+          </div>
+          <button type="button" id="btn-export-dream" class="btn-outline">
+            <span>✦</span> 生成梦境手账签
+          </button>
+        </div>
+        <div id="dream-body"></div>
       </section>
 
       <!-- AI 大师精批解读区 -->
@@ -927,6 +1018,13 @@ LLM_MODEL=deepseek-chat</pre>
             <input type="checkbox" id="share-with-qr" checked />
             <span>右下角附带「扫码测同款」二维码（方便分享好友）</span>
           </label>
+          <div class="share-caption-box" id="share-caption-box">
+            <div class="share-caption-head">
+              <span>✨ 推荐朋友圈 / 小红书配文</span>
+              <button type="button" id="btn-copy-caption" class="btn-mini-export">复制配文</button>
+            </div>
+            <div class="share-caption-text" id="share-caption-text"></div>
+          </div>
           <button type="button" id="btn-download-card" class="btn-primary">
             <span>下载高清图片 PNG</span>
           </button>

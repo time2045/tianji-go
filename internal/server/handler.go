@@ -76,6 +76,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("/api/fun/answer-book", s.handleAnswerBook)
 	mux.HandleFunc("/api/fun/answer-book/interpret", s.handleAnswerBookInterpret)
 	mux.HandleFunc("/api/fun/blindbox", s.handleBlindBox)
+	mux.HandleFunc("/api/fun/dream", s.handleDreamAnalyze)
 	mux.HandleFunc("/api/qrcode", s.handleQRCode)
 	mux.HandleFunc("/api/chat", s.handleChat)
 	mux.HandleFunc("/api/track", s.handleTrack)
@@ -656,6 +657,41 @@ func (s *Server) handleBlindBox(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"blindbox": box,
 	})
+}
+
+func (s *Server) handleDreamAnalyze(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req prompt.DreamRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	req.Content = strings.TrimSpace(req.Content)
+	if req.Content == "" {
+		writeError(w, http.StatusBadRequest, "请简单描述一下你昨晚梦到的片段")
+		return
+	}
+	if strings.TrimSpace(req.Mood) == "" {
+		req.Mood = "奇幻难忘"
+	}
+	drawnAt := time.Now().In(time.FixedZone("CST", 8*3600)).Format("2006-01-02 15:04")
+	ctxText := prompt.FormatDreamContext(req, drawnAt)
+	summary := fmt.Sprintf("[%s] %s", req.Mood, req.Content)
+	profile := userProfileMeta{UserName: strings.TrimSpace(req.Name)}
+	recID := s.logUserInput(r, "dream", "周公解梦", profile, summary, req, "梦境破译")
+
+	s.streamSSE(w, r, recID, "dream", map[string]any{
+		"dream": map[string]any{
+			"name":     strings.TrimSpace(req.Name),
+			"mood":     req.Mood,
+			"content":  req.Content,
+			"drawn_at": drawnAt,
+		},
+		"context": ctxText,
+	}, prompt.BuildDreamMessages(req, drawnAt))
 }
 
 type chatReq struct {

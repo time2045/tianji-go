@@ -105,6 +105,9 @@
     currentLotQuestion: '',
     currentAnswer: null,
     currentBlindBox: null,
+    currentDream: null,
+    homeDailyChart: null,
+    homeDailyData: null,
     tarotPicked: [],
     currentContext: '',
     aiText: '',
@@ -137,6 +140,7 @@
     state.currentDivination = null;
     state.currentLot = null;
     state.currentLotQuestion = '';
+    state.currentDream = null;
   }
 
   function initDateSelectors(prefix, defYear, defMonth, defDay, defHour) {
@@ -417,6 +421,7 @@
       { mode: 'lot', label: '✧ 观星灵签' },
       { mode: 'answer', label: '📖 答案之书' },
       { mode: 'blindbox', label: '🎁 今日盲盒' },
+      { mode: 'dream', label: '🌙 周公解梦' },
     ],
   };
 
@@ -446,6 +451,7 @@
     $('panel-lot').classList.toggle('hidden', mode !== 'lot');
     $('panel-answer').classList.toggle('hidden', mode !== 'answer');
     $('panel-blindbox').classList.toggle('hidden', mode !== 'blindbox');
+    $('panel-dream').classList.toggle('hidden', mode !== 'dream');
 
     const hasRes =
       (mode === 'personal' && state.currentChart) ||
@@ -454,6 +460,7 @@
       (mode === 'tarot' && state.currentTarot) ||
       (mode === 'divination' && state.currentDivination) ||
       (mode === 'lot' && state.currentLot) ||
+      (mode === 'dream' && state.currentDream) ||
       (mode === 'answer' && state.currentAnswer && state.aiText);
     $('result-area').classList.toggle('hidden', !hasRes);
   }
@@ -548,7 +555,27 @@
     $('btn-answer-ai').addEventListener('click', runAnswerBookAI);
     $('btn-blindbox-submit').addEventListener('click', runBlindBox);
     $('btn-blindbox-again').addEventListener('click', runBlindBox);
+    $('btn-dream-submit').addEventListener('click', runDreamAnalyze);
     $('btn-run-naming').addEventListener('click', runNamingReading);
+    $('btn-invite-hepan').addEventListener('click', copyHepanInviteLink);
+    $('btn-invite-conmatch').addEventListener('click', copyConMatchInviteLink);
+    $('btn-hd-card').addEventListener('click', () => {
+      if (state.homeDailyChart && state.homeDailyData) {
+        state.currentChart = state.homeDailyChart;
+        state.currentDaily = state.homeDailyData;
+        openShareModal('daily');
+      }
+    });
+    $('btn-copy-caption').addEventListener('click', () => {
+      copyPlainText($('share-caption-text').textContent, $('btn-copy-caption'));
+    });
+
+    // 周公解梦快捷标签填入
+    document.querySelectorAll('#dr-quick-tags .quick-q').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('dr-content').value = btn.dataset.dream || '';
+      });
+    });
 
     // 塔罗亲手抽牌 3D 翻牌交互
     document.querySelectorAll('#tarot-pick-stage .tarot-back-card').forEach((card) => {
@@ -595,6 +622,7 @@
     $('btn-export-lot').addEventListener('click', () => openShareModal('lot'));
     $('btn-export-answer').addEventListener('click', () => openShareModal('answer'));
     $('btn-export-blindbox').addEventListener('click', () => openShareModal('blindbox'));
+    $('btn-export-dream').addEventListener('click', () => openShareModal('dream'));
     $('btn-export-reading').addEventListener('click', () => openShareModal('reading'));
     $('btn-export-naming').addEventListener('click', () => openShareModal('naming'));
     $('btn-export-chat-all').addEventListener('click', () => openShareModal('chat_all'));
@@ -788,6 +816,7 @@
     $('tarot-card').classList.add('hidden');
     $('divination-card').classList.add('hidden');
     $('lot-card').classList.add('hidden');
+    $('dream-card').classList.add('hidden');
   }
 
   function renderPersonalChart(chart, daily) {
@@ -1709,6 +1738,218 @@
     }
   }
 
+  // --- 周公解梦 · 梦境破译 ---
+  function renderDreamCardUI(d) {
+    hideAllSummaryCards();
+    $('dream-card').classList.remove('hidden');
+    $('dream-title').textContent = `${d.name || '有缘人'} 的梦境手账`;
+    $('dream-meta').textContent = `醒来情绪：${d.mood || '奇幻难忘'} · 记录时间 ${d.drawn_at || ''}`;
+    $('dream-body').innerHTML = `
+      <div class="hepan-metrics">
+        <div class="metric-box" style="grid-column:1/-1;"><div class="metric-k">🌙 梦境片段</div><div class="metric-v">${escHtml(d.content)}</div></div>
+      </div>
+    `;
+    setQuickQuestions([
+      '这个梦是在提醒我近期现实里需要注意什么？',
+      '为什么我最近会反复梦到类似的人或场景？',
+    ]);
+  }
+
+  async function runDreamAnalyze() {
+    if (state.streaming) return;
+    const content = $('dr-content').value.trim();
+    if (!content) {
+      $('dr-content').focus();
+      return;
+    }
+    const payload = {
+      name: $('dr-name').value.trim(),
+      mood: getPillValue('dr-mood-group'),
+      content,
+    };
+
+    prepareReadingUI('btn-dream-submit');
+    try {
+      await fetchSSE('/api/fun/dream', payload, {
+        dream: (data) => {
+          clearCurrentResults();
+          state.currentDream = data.dream;
+          state.currentContext = data.context;
+          renderDreamCardUI(data.dream);
+          $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+        status: (s) => updateAIStatusBar('running', s.message || '大师正在破译梦境意象...'),
+        reasoning: (d) => appendReasoning(d.text || ''),
+        delta: (d) => {
+          onWritingStarted();
+          state.aiText += d.text || '';
+          $('ai-output').innerHTML = renderMarkdown(state.aiText);
+          $('ai-char-count').textContent = `正文 ${state.aiText.length} 字`;
+          $('btn-export-reading').classList.remove('hidden');
+          $('btn-copy-reading').classList.remove('hidden');
+        },
+        error: (err) => handleStreamError(err),
+        done: (d) => {
+          if (d && d.ok) {
+            $('ai-status').textContent = '解梦完成';
+            updateAIStatusBar('done', '周公解梦破译完成，支持复制文本或导出梦境手账签');
+            state.chatHistory.push({ role: 'assistant', content: state.aiText });
+          }
+        },
+      });
+    } catch (_) {
+      $('ai-status').textContent = '解梦异常';
+      updateAIStatusBar('error', '当前网络或推演服务偶发波动，请稍候片刻后重试');
+      renderRetryBox('当前网络或推演服务偶发波动，请稍候片刻后点击下方按钮重新推演');
+    } finally {
+      finishReadingUI('btn-dream-submit');
+    }
+  }
+
+  // --- 💌 邀 TA 合盘（零登录 URL 分享邀请链接）---
+  function encodeInvite(obj) {
+    try {
+      const json = JSON.stringify(obj);
+      return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function decodeInvite(str) {
+    try {
+      let s = str.replace(/-/g, '+').replace(/_/g, '/');
+      while (s.length % 4) s += '=';
+      return JSON.parse(decodeURIComponent(escape(atob(s))));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function copyHepanInviteLink() {
+    const info = {
+      t: 'hepan',
+      n: $('a-name').value.trim() || '好友',
+      g: getGroupValue('a-gender') || 'female',
+      c: getGroupValue('a-cal') || 'solar',
+      y: parseInt($('a-year').value, 10),
+      m: parseInt($('a-month').value, 10),
+      d: parseInt($('a-day').value, 10),
+      h: parseInt($('a-hour').value, 10),
+      r: getPillValue('h-relation-group') || '暧昧升温',
+    };
+    const code = encodeInvite(info);
+    if (!code) return;
+    const url = `${window.location.origin}/?invite=${code}&from=invite`;
+    copyPlainText(`我在观星阁填好了我的八字，点开只需填你的生日，一秒测测咱俩的缘分契合度 ✨ ${url}`, $('btn-invite-hepan'));
+  }
+
+  function copyConMatchInviteLink() {
+    const info = {
+      t: 'con',
+      n: $('cm-a-name').value.trim() || '好友',
+      g: getGroupValue('cm-a-gender') || 'female',
+      y: parseInt($('cm-a-year').value, 10),
+      m: parseInt($('cm-a-month').value, 10),
+      d: parseInt($('cm-a-day').value, 10),
+      s: $('c-match-a').value || 'leo',
+      r: getPillValue('c-rel-group') || '暧昧心动',
+    };
+    const code = encodeInvite(info);
+    if (!code) return;
+    const url = `${window.location.origin}/?invite=${code}&from=invite`;
+    copyPlainText(`我在观星阁选好了我的星座，点开填你的生日/星座，测测咱俩的星盘契合度 ✨ ${url}`, $('btn-invite-conmatch'));
+  }
+
+  function applyInviteFromURL() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const raw = params.get('invite');
+      if (!raw) return;
+      const info = decodeInvite(raw);
+      if (!info || !info.t) return;
+
+      document.querySelectorAll('.mode-tab').forEach((b) => {
+        const active = b.dataset.cat === 'hepan';
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+
+      if (info.t === 'hepan') {
+        renderSubTabs('hepan', 'hepan');
+        if (info.n) $('a-name').value = info.n;
+        if (info.g) setGroupValue('a-gender', info.g);
+        if (info.c) setGroupValue('a-cal', info.c);
+        if (info.y) $('a-year').value = String(info.y);
+        if (info.m) $('a-month').value = String(info.m);
+        if (info.d) $('a-day').value = String(info.d);
+        if (typeof info.h === 'number') $('a-hour').value = String(info.h);
+        if (info.r) {
+          document.querySelectorAll('#h-relation-group .pill').forEach((p) => p.classList.toggle('active', p.dataset.value === info.r));
+        }
+        syncAllCustomSelects();
+        $('invite-banner-text').textContent = `💌 「${info.n || '好友'}」邀请你一起测八字缘分合盘！已自动填好 TA 的资料，只需填写下方「第二位」你的生日即可开测`;
+        $('invite-banner').classList.remove('hidden');
+      } else if (info.t === 'con') {
+        renderSubTabs('hepan', 'constellation_match');
+        if (info.n) $('cm-a-name').value = info.n;
+        if (info.g) setGroupValue('cm-a-gender', info.g);
+        if (info.y) $('cm-a-year').value = String(info.y);
+        if (info.m) $('cm-a-month').value = String(info.m);
+        if (info.d) $('cm-a-day').value = String(info.d);
+        if (info.s) $('c-match-a').value = info.s;
+        if (info.r) {
+          document.querySelectorAll('#c-rel-group .pill').forEach((p) => p.classList.toggle('active', p.dataset.value === info.r));
+        }
+        syncAllCustomSelects();
+        $('invite-banner-text').textContent = `💌 「${info.n || '好友'}」邀请你一起测双人星座配对！已自动填好 TA 的星座，只需填写「第二位」你的信息即可开测`;
+        $('invite-banner').classList.remove('hidden');
+      }
+    } catch (_) {}
+  }
+
+  // --- 📅 首页「我的今日星运」常驻小卡片 ---
+  async function initHomeDailyBar() {
+    try {
+      const list = loadHistory();
+      if (!list || !list.length || !list[0].req) return;
+      const req = list[0].req;
+      const resp = await fetch('/api/bazi/daily', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, getClientMetaHeaders()),
+        body: JSON.stringify(req),
+      });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (!data.chart || !data.daily) return;
+      state.homeDailyChart = data.chart;
+      state.homeDailyData = data.daily;
+      const suit = (data.daily.suitable || []).slice(0, 2).join(' / ');
+      $('hd-title').textContent = `${data.chart.name} · 今日星运 ${data.daily.score} 分（${data.daily.today_ganzhi}日）`;
+      $('hd-sub').textContent = `宜：${suit || '顺势而为'} · 开运穿搭：${data.daily.lucky_color || '鎏金暖杏'}`;
+      $('home-daily-bar').classList.remove('hidden');
+    } catch (_) {}
+  }
+
+  // --- 📱 手机物理摇一摇抽签 / 拆盲盒 ---
+  function initShakeToDraw() {
+    if (typeof window.DeviceMotionEvent === 'undefined') return;
+    let lastShake = 0;
+    window.addEventListener('devicemotion', (e) => {
+      if (state.streaming) return;
+      if (state.mode !== 'lot' && state.mode !== 'blindbox') return;
+      const acc = e.accelerationIncludingGravity;
+      if (!acc) return;
+      const mag = Math.abs(acc.x || 0) + Math.abs(acc.y || 0) + Math.abs(acc.z || 0);
+      const now = Date.now();
+      if (mag > 32 && now - lastShake > 2600) {
+        lastShake = now;
+        if (state.mode === 'lot') runLotDraw();
+        else if (state.mode === 'blindbox') runBlindBox();
+      }
+    });
+  }
+
   // --- 结合喜用神的姓名 / 艺名建议 ---
   async function runNamingReading() {
     if (state.streaming || !state.lastPersonalReq) return;
@@ -2000,6 +2241,7 @@
       case 'divination': runDivinationCast(); break;
       case 'lot': runLotDraw(); break;
       case 'answer': runAnswerBookAI(); break;
+      case 'dream': runDreamAnalyze(); break;
       default: runPersonalReading(); break;
     }
   }
@@ -2067,7 +2309,8 @@
       lot: '观星灵签',
       answer: '答案之书神谕签',
       blindbox: '今日好运盲盒签',
-      reading: state.currentHepan ? '合盘深度解读' : (state.currentConstellation ? '星座深度解读' : (state.currentTarot ? '韦特塔罗解牌' : (state.currentDivination ? '周易断卦解读' : (state.currentLot ? '灵签深度解签' : (state.currentAnswer ? '答案之书深解' : '八字深度解读'))))),
+      dream: '周公解梦手账签',
+      reading: state.currentHepan ? '合盘深度解读' : (state.currentConstellation ? '星座深度解读' : (state.currentTarot ? '韦特塔罗解牌' : (state.currentDivination ? '周易断卦解读' : (state.currentLot ? '灵签深度解签' : (state.currentDream ? '周公解梦破译' : (state.currentAnswer ? '答案之书深解' : '八字深度解读')))))),
       naming: '五行姓名建议',
       chat_single: '大师追问',
       chat_all: '大师追问合集',
@@ -2122,6 +2365,7 @@
       lot: '观星灵签图 · 一键保存分享',
       answer: '答案之书神谕签 · 一键保存分享',
       blindbox: '今日好运盲盒签 · 一键保存分享',
+      dream: '周公解梦手账签 · 一键保存分享',
       reading: '大师深度解读长图 · 一键保存发送',
       naming: '五行姓名建议长图 · 一键保存发送',
       chat_single: '大师追问解答长图 · 一键保存发送',
@@ -2241,9 +2485,38 @@
     img.src = `/api/qrcode?text=${encodeURIComponent(shareUrl)}&v=2`;
   }
 
+  function buildShareCaption(type) {
+    if (type === 'blindbox' && state.currentBlindBox) {
+      return `今日好运盲盒开出「${state.currentBlindBox.keyword}」（好运值 ${state.currentBlindBox.lucky_score} 分）✨ 宜：${state.currentBlindBox.suitable}，把这份好运也分你一半！`;
+    }
+    if (type === 'answer' && state.currentAnswer) {
+      return `刚刚翻开答案之书，抽到第 ${state.currentAnswer.no} 页：「${state.currentAnswer.answer}」✨ 感觉被精准戳中了！`;
+    }
+    if (type === 'lot' && state.currentLot) {
+      return `今日在观星阁摇到一支「${state.currentLot.title} · ${state.currentLot.level}」🎋 接住这份好兆头，顺风顺水！`;
+    }
+    if (type === 'tarot' && state.currentTarot) {
+      const cards = (state.currentTarot.cards || []).map((c) => `${c.name}(${c.orient_text})`).join(' → ');
+      return `亲手抽了一组韦特塔罗三张牌阵：${cards} 🌙 准得有点不可思议！`;
+    }
+    if (type === 'hepan' && state.currentHepan) {
+      return `测了一下双人缘分合盘，综合契合度 ${state.currentHepan.score}/100（${state.currentHepan.match_type}）💞 你也快来测测看！`;
+    }
+    if (type === 'dream' && state.currentDream) {
+      return `把昨晚的梦放进周公解梦破译了一下，原来潜意识在给我发信号 🌙`;
+    }
+    if (type === 'daily' && state.currentDaily) {
+      return `今日星运 ${state.currentDaily.score}/100 ✨ ${state.currentDaily.quote || '顺势而为，万事皆宜！'}`;
+    }
+    return `在观星阁测了专属古风命理签，画面和解读都好绝 ✨ 扫码也能免费测同款！`;
+  }
+
   function renderCurrentShareCard() {
     const canvas = $('share-canvas');
     const sig = $('share-signature').value.trim();
+    if ($('share-caption-text')) {
+      $('share-caption-text').textContent = buildShareCaption(currentShareType);
+    }
     if (currentShareType === 'reading') {
       window.ShareCard.renderReadingPoster(canvas, buildPosterMeta('reading'), state.aiText, sig);
     } else if (currentShareType === 'naming') {
@@ -2272,6 +2545,8 @@
       window.ShareCard.renderAnswerBookCard(canvas, state.currentAnswer, sig);
     } else if (currentShareType === 'blindbox' && state.currentBlindBox) {
       window.ShareCard.renderBlindBoxCard(canvas, state.currentBlindBox, sig);
+    } else if (currentShareType === 'dream' && state.currentDream) {
+      window.ShareCard.renderDreamCard(canvas, state.currentDream, state.aiText, sig);
     } else if (currentShareType === 'hepan' && state.currentHepan) {
       canvas.width = 750;
       canvas.height = 1280;
@@ -2601,6 +2876,9 @@
   enableWheelHorizontalScroll($('dayun-track'));
   renderHistoryBar();
   bindControls();
+  applyInviteFromURL();
+  initHomeDailyBar();
+  initShakeToDraw();
   trackEvent('pageview', document.title);
   setTimeout(() => ensureShareQRImage(() => {}), 1200);
 })();

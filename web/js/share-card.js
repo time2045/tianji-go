@@ -1281,6 +1281,61 @@ window.ShareCard = (function () {
     ctx.fillText(signature || '观星阁 · 每日好运盲盒', W / 2, H - 64);
   }
 
+  // 生成周公解梦手账签（750 x 1280）
+  function renderDreamCard(canvas, dream, aiText, signature) {
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    drawBackground(ctx);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = '22px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillText('观 星 阁 · 周 公 解 梦 手 账', W / 2, 106);
+
+    ctx.fillStyle = '#FFF0BF';
+    ctx.font = 'bold 64px "Segoe UI Symbol", "Noto Serif SC", serif';
+    ctx.fillText('☾', W / 2, 206);
+
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'bold 38px "Noto Serif SC", serif';
+    ctx.fillText(`${dream.name || '有缘人'} 的梦境手账`, W / 2, 276);
+
+    ctx.fillStyle = '#C9BFA8';
+    ctx.font = '21px "PingFang SC", sans-serif';
+    ctx.fillText(`醒来情绪：${dream.mood || '奇幻难忘'}  ·  ${dream.drawn_at || ''}`, W / 2, 326);
+
+    // 梦境片段
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.08)';
+    ctx.fillRect(68, 370, W - 136, 224);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.32)';
+    ctx.strokeRect(68, 370, W - 136, 224);
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = 'bold 21px "Noto Serif SC", serif';
+    ctx.fillText('✦ 梦境片段 ✦', W / 2, 416);
+    ctx.fillStyle = '#EDE6D6';
+    ctx.font = '23px "PingFang SC", sans-serif';
+    wrapText(ctx, dream.content || '', W / 2, 466, W - 180, 36, 3);
+
+    // 梦境总谕
+    const quote = extractQuote(aiText, '梦是潜意识寄来的一封温柔来信。');
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.11)';
+    ctx.fillRect(68, 636, W - 136, 360);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(68, 636, W - 136, 360);
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = 'bold 22px "Noto Serif SC", serif';
+    ctx.fillText('✦ 梦境总谕 ✦', W / 2, 692);
+    ctx.fillStyle = '#FFF0BF';
+    ctx.font = 'italic 30px "Noto Serif SC", serif';
+    wrapText(ctx, `「 ${quote} 」`, W / 2, 774, W - 184, 48, 4);
+
+    ctx.fillStyle = '#9E947E';
+    ctx.font = '21px sans-serif';
+    ctx.fillText(signature || '观星阁 · 周公解梦 × 潜意识破译', W / 2, H - 64);
+  }
+
   return {
     renderPersonal,
     renderHepan,
@@ -1291,6 +1346,7 @@ window.ShareCard = (function () {
     renderTarotCard,
     renderAnswerBookCard,
     renderBlindBoxCard,
+    renderDreamCard,
     renderReadingPoster,
     drawQRWatermark,
   };

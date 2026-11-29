@@ -2654,6 +2654,102 @@ select option {
   max-width: 100%;
 }
 
+/* 首页「我的今日星运」常驻小卡片 */
+.home-daily-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.12), rgba(18, 20, 29, 0.88));
+  border: 1px solid rgba(212, 175, 55, 0.32);
+}
+.hd-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.hd-info {
+  min-width: 0;
+}
+.hd-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--gold-bright);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hd-sub {
+  font-size: 12px;
+  color: var(--text-sub);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hd-actions {
+  flex-shrink: 0;
+}
+
+/* 邀 TA 合盘横幅与按钮 */
+.invite-banner {
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(184, 50, 38, 0.18), rgba(212, 175, 55, 0.14));
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  color: var(--gold-bright);
+  font-size: 13.5px;
+  line-height: 1.6;
+  text-align: center;
+}
+.invite-cta-row {
+  margin-top: 10px;
+  text-align: center;
+}
+.btn-invite-link {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px dashed rgba(212, 175, 55, 0.42);
+  background: rgba(212, 175, 55, 0.06);
+  color: var(--gold-bright);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.btn-invite-link:hover {
+  background: rgba(212, 175, 55, 0.14);
+  border-color: var(--gold);
+}
+
+/* 分享弹窗推荐朋友圈配文区 */
+.share-caption-box {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(212, 175, 55, 0.06);
+  border: 1px solid rgba(212, 175, 55, 0.24);
+}
+.share-caption-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+.share-caption-text {
+  font-size: 12.5px;
+  color: var(--text-main);
+  line-height: 1.55;
+  word-break: break-word;
+}
+
 @media (max-width: 720px) {
   .form-grid, .hepan-columns, .wuxing-panel, .hepan-metrics, .daily-grid, .bb-grid {
     grid-template-columns: minmax(0, 1fr);
