@@ -901,32 +901,44 @@ func (s *Server) handleAdminExport(w http.ResponseWriter, r *http.Request) {
 		_ = cw.Write([]string{
 			strconv.FormatInt(rec.ID, 10),
 			rec.CreatedAt,
-			rec.TypeLabel,
-			rec.UserName,
-			rec.UserGender,
-			rec.UserAge,
-			rec.BirthSolar,
-			rec.BirthLunar,
-			rec.Zodiac,
-			rec.Summary,
-			rec.ResultSummary,
-			rec.AIStatus,
-			rec.AIModel,
+			safeCSVCell(rec.TypeLabel),
+			safeCSVCell(rec.UserName),
+			safeCSVCell(rec.UserGender),
+			safeCSVCell(rec.UserAge),
+			safeCSVCell(rec.BirthSolar),
+			safeCSVCell(rec.BirthLunar),
+			safeCSVCell(rec.Zodiac),
+			safeCSVCell(rec.Summary),
+			safeCSVCell(rec.ResultSummary),
+			safeCSVCell(rec.AIStatus),
+			safeCSVCell(rec.AIModel),
 			strconv.FormatInt(rec.AIDurationMs, 10),
 			strconv.Itoa(rec.AIChars),
-			rec.IP,
-			rec.IPLocation,
-			rec.Source,
-			rec.VisitorID,
-			rec.ScreenInfo,
-			rec.ClientTZ,
-			rec.Browser,
-			rec.Referer,
-			rec.InputJSON,
-			rec.AIReply,
+			safeCSVCell(rec.IP),
+			safeCSVCell(rec.IPLocation),
+			safeCSVCell(rec.Source),
+			safeCSVCell(rec.VisitorID),
+			safeCSVCell(rec.ScreenInfo),
+			safeCSVCell(rec.ClientTZ),
+			safeCSVCell(rec.Browser),
+			safeCSVCell(rec.Referer),
+			safeCSVCell(rec.InputJSON),
+			safeCSVCell(rec.AIReply),
 		})
 	}
 	cw.Flush()
+}
+
+// safeCSVCell 防止 Excel 打开 CSV 时将用户输入以 =/+/-/@ 开头的内容当公式执行
+func safeCSVCell(s string) string {
+	if s == "" {
+		return ""
+	}
+	switch s[0] {
+	case '=', '+', '-', '@', '\t', '\r':
+		return "'" + s
+	}
+	return s
 }
 
 func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, initEvent string, initPayload any, messages []llm.Message) {

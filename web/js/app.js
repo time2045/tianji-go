@@ -117,6 +117,25 @@
 
   const $ = (id) => document.getElementById(id);
 
+  function escHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function clearCurrentResults() {
+    state.currentChart = null;
+    state.currentDaily = null;
+    state.currentHepan = null;
+    state.currentConstellation = null;
+    state.currentTarot = null;
+    state.currentDivination = null;
+    state.currentLot = null;
+    state.currentLotQuestion = '';
+  }
+
   function initDateSelectors(prefix, defYear, defMonth, defDay, defHour) {
     const ySel = $(`${prefix}-year`);
     const mSel = $(`${prefix}-month`);
@@ -869,9 +888,9 @@
     try {
       await fetchSSE('/api/bazi/interpret', payload, {
         chart: (data) => {
+          clearCurrentResults();
           state.currentChart = data.chart;
           state.currentDaily = data.daily || null;
-          state.currentHepan = null;
           state.currentContext = data.context;
           saveHistoryItem(payload, data.chart);
           renderPersonalChart(data.chart, data.daily);
@@ -941,9 +960,8 @@
     try {
       await fetchSSE('/api/hepan/analyze', payload, {
         hepan: (data) => {
+          clearCurrentResults();
           state.currentHepan = data.hepan;
-          state.currentChart = null;
-          state.currentDaily = null;
           state.currentContext = data.context;
           renderHepanChart(data.hepan);
           $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1157,11 +1175,8 @@
     try {
       await fetchSSE('/api/constellation/analyze', payload, {
         constellation: (data) => {
+          clearCurrentResults();
           state.currentConstellation = data.constellation;
-          state.currentChart = null;
-          state.currentHepan = null;
-          state.currentDivination = null;
-          state.currentLot = null;
           state.currentContext = data.context;
           renderConstellationCardUI(data.constellation);
           $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1216,8 +1231,8 @@
     $('tarot-body').innerHTML = `
       <div class="tarot-grid">${cardsHtml}</div>
       <div class="hepan-metrics">
-        <div class="metric-box"><div class="metric-k">✦ 所问之事</div><div class="metric-v">${t.question}</div></div>
-        <div class="metric-box"><div class="metric-k">✦ 牌阵脉络</div><div class="metric-v">${(t.cards || []).map((c) => `${c.name}(${c.orient_text})`).join(' → ')}</div></div>
+        <div class="metric-box"><div class="metric-k">✦ 所问之事</div><div class="metric-v">${escHtml(t.question)}</div></div>
+        <div class="metric-box"><div class="metric-k">✦ 牌阵脉络</div><div class="metric-v">${(t.cards || []).map((c) => `${escHtml(c.name)}(${escHtml(c.orient_text)})`).join(' → ')}</div></div>
       </div>
     `;
 
@@ -1240,12 +1255,8 @@
     try {
       await fetchSSE('/api/tarot/draw', payload, {
         tarot: (data) => {
+          clearCurrentResults();
           state.currentTarot = data.tarot;
-          state.currentChart = null;
-          state.currentHepan = null;
-          state.currentConstellation = null;
-          state.currentDivination = null;
-          state.currentLot = null;
           state.currentContext = data.context;
           renderTarotCardUI(data.tarot);
           $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1310,8 +1321,8 @@
         ${renderHexHTML('变卦 · 结局', d.changed_hex, d.moving_line, false)}
       </div>
       <div class="hepan-metrics">
-        <div class="metric-box"><div class="metric-k">✦ 所问之事</div><div class="metric-v">${d.question}</div></div>
-        <div class="metric-box"><div class="metric-k">✦ 体用生克</div><div class="metric-v">体${d.ti_gua} × 用${d.yong_gua} — ${d.ti_yong_rel}</div></div>
+        <div class="metric-box"><div class="metric-k">✦ 所问之事</div><div class="metric-v">${escHtml(d.question)}</div></div>
+        <div class="metric-box"><div class="metric-k">✦ 体用生克</div><div class="metric-v">体${escHtml(d.ti_gua)} × 用${escHtml(d.yong_gua)} — ${escHtml(d.ti_yong_rel)}</div></div>
       </div>
     `;
     setQuickQuestions([
@@ -1336,10 +1347,8 @@
     try {
       await fetchSSE('/api/divination/cast', payload, {
         divination: (data) => {
+          clearCurrentResults();
           state.currentDivination = data.divination;
-          state.currentChart = null;
-          state.currentHepan = null;
-          state.currentLot = null;
           state.currentContext = data.context;
           renderDivinationCardUI(data.divination);
           $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1402,11 +1411,9 @@
     try {
       await fetchSSE('/api/lot/draw', payload, {
         lot: (data) => {
+          clearCurrentResults();
           state.currentLot = data.lot;
           state.currentLotQuestion = data.question || '';
-          state.currentChart = null;
-          state.currentHepan = null;
-          state.currentDivination = null;
           state.currentContext = data.context;
           renderLotCardUI(data.lot, data.question, data.category);
           $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1549,6 +1556,10 @@
           zodiac: r.zodiac || '',
         };
       }
+    } else if (state.currentTarot) {
+      chatProfile = {
+        user_name: state.currentTarot.name || '',
+      };
     }
 
     try {
@@ -2283,4 +2294,5 @@
   renderHistoryBar();
   bindControls();
   trackEvent('pageview', document.title);
+  setTimeout(() => ensureShareQRImage(() => {}), 1200);
 })();

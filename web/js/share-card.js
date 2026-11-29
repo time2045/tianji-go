@@ -89,6 +89,8 @@ window.ShareCard = (function () {
   }
 
   function renderPersonal(canvas, chart, aiText, signature) {
+    canvas.width = W;
+    canvas.height = H;
     const ctx = canvas.getContext('2d');
     drawBackground(ctx);
 
@@ -204,6 +206,8 @@ window.ShareCard = (function () {
   }
 
   function renderHepan(canvas, hepan, aiText, signature) {
+    canvas.width = W;
+    canvas.height = H;
     const ctx = canvas.getContext('2d');
     drawBackground(ctx);
 

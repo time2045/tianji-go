@@ -79,8 +79,7 @@ func DrawTarotSpread(req TarotRequest) *TarotResult {
 		cat = "综合抉择"
 	}
 
-	r := rand.New(rand.NewSource(time.Now().UnixNano()))
-	perm := r.Perm(len(majorArcana))
+	perm := rand.Perm(len(majorArcana))
 	positions := []string{"过去 · 根源", "现在 · 核心", "未来 · 趋势"}
 	cards := make([]TarotCard, 0, 3)
 
@@ -88,7 +87,7 @@ func DrawTarotSpread(req TarotRequest) *TarotResult {
 		c := majorArcana[perm[i]]
 		c.Position = positions[i]
 		// 约 35% 概率出现逆位，贴合真实抽牌体验
-		c.Reversed = r.Intn(100) < 35
+		c.Reversed = rand.Intn(100) < 35
 		if c.Reversed {
 			c.OrientText = "逆位"
 			c.Keyword = c.RevKey

@@ -324,8 +324,10 @@ func (s *Store) QueryRecords(f QueryFilter) ([]Record, int, error) {
 		return nil, 0, nil
 	}
 	limit := f.Limit
-	if limit <= 0 || limit > 200 {
+	if limit <= 0 {
 		limit = 20
+	} else if limit > 5000 {
+		limit = 5000
 	}
 	offset := f.Offset
 	if offset < 0 {

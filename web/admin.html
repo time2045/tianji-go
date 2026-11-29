@@ -33,6 +33,19 @@
     .detail-pre { background: rgba(8,9,14,0.9); border: 1px solid rgba(212,175,55,0.2); border-radius: 10px; padding: 12px; font-size: 12.5px; color: #e8dfc8; overflow-x: auto; white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow-y: auto; margin: 8px 0 14px; }
     .login-box { max-width: 400px; margin: 90px auto; text-align: center; }
     .login-box h2 { font-family: var(--font-serif); color: var(--gold-bright); margin-bottom: 14px; }
+    #btn-login { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn-loading-spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(22, 17, 8, 0.28);
+      border-top-color: #161108;
+      border-radius: 50%;
+      animation: adminSpin 0.75s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes adminSpin {
+      to { transform: rotate(360deg); }
+    }
     @media (max-width: 960px) {
       .stats-grid { grid-template-columns: repeat(3, 1fr); }
     }
@@ -51,7 +64,10 @@
       <form id="login-form" style="display:flex;flex-direction:column;gap:12px;">
         <input type="text" id="user-input" placeholder="请输入管理员账号" autocomplete="username" required />
         <input type="password" id="pwd-input" placeholder="请输入管理员密码" autocomplete="current-password" required />
-        <button type="submit" id="btn-login" class="btn-primary">安全登录</button>
+        <button type="submit" id="btn-login" class="btn-primary">
+          <span id="login-spinner" class="btn-loading-spinner hidden"></span>
+          <span id="login-btn-text">安全登录</span>
+        </button>
       </form>
       <p id="login-err" style="color:#f06a5a;margin-top:10px;font-size:13px;"></p>
     </section>
@@ -319,6 +335,8 @@
         const password = $('pwd-input').value.trim();
         if (!username || !password) return;
         $('btn-login').disabled = true;
+        $('login-spinner').classList.remove('hidden');
+        $('login-btn-text').textContent = '正在安全验证...';
         $('login-err').textContent = '';
         try {
           const resp = await fetch('/api/admin/login', {
@@ -333,11 +351,14 @@
           }
           sessionStorage.setItem(KEY, data.token);
           $('pwd-input').value = '';
-          loadDashboard(1);
+          $('login-btn-text').textContent = '正在加载后台数据...';
+          await loadDashboard(1);
         } catch (_) {
           $('login-err').textContent = '网络异常，请稍后重试';
         } finally {
           $('btn-login').disabled = false;
+          $('login-spinner').classList.add('hidden');
+          $('login-btn-text').textContent = '安全登录';
         }
       });
 

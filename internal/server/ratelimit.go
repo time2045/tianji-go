@@ -41,6 +41,16 @@ func (rl *RateLimiter) Allow(ip string) (bool, string) {
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
 
+	// 惰性清理过期 IP 桶，防止公网长期运行内存无界增长
+	if len(rl.buckets) > 1000 {
+		cutoffClean := now.Add(-1 * time.Minute)
+		for k, v := range rl.buckets {
+			if v.dayKey != dayKey && (len(v.minTimestamps) == 0 || v.minTimestamps[len(v.minTimestamps)-1].Before(cutoffClean)) {
+				delete(rl.buckets, k)
+			}
+		}
+	}
+
 	b, ok := rl.buckets[ip]
 	if !ok {
 		b = &ipRateBucket{dayKey: dayKey}
