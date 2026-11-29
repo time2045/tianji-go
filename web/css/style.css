@@ -1379,6 +1379,56 @@ select option {
   align-items: center;
   gap: 9px;
   color: var(--gold-bright);
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+}
+.stage-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.markdown-body {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.ai-retry-box {
+  margin-top: 12px;
+  padding: 18px 16px;
+  border-radius: 12px;
+  background: rgba(212, 175, 55, 0.06);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.ai-retry-msg {
+  color: var(--text-main);
+  font-size: 14px;
+  line-height: 1.7;
+  max-width: 460px;
+}
+.btn-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  background: linear-gradient(135deg, rgba(231, 199, 107, 0.22), rgba(182, 132, 34, 0.16));
+  color: var(--gold-bright);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.btn-retry:hover {
+  background: linear-gradient(135deg, rgba(231, 199, 107, 0.34), rgba(182, 132, 34, 0.28));
+  border-color: var(--gold-bright);
 }
 
 .status-bar-right {

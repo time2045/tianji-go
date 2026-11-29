@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image/color"
 	"io/fs"
 	"net"
 	"net/http"
@@ -588,7 +589,15 @@ func (s *Server) handleQRCode(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "二维码内容过长")
 		return
 	}
-	pngBytes, err := qrcode.Encode(text, qrcode.Medium, 220)
+	qr, err := qrcode.New(text, qrcode.Medium)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "二维码生成失败")
+		return
+	}
+	// 使用暗黑玄墨底 + 亮鎏金前景，与观星阁主题浑然一体且保持极高扫码对比度
+	qr.BackgroundColor = color.RGBA{0x0D, 0x0F, 0x16, 0xFF}
+	qr.ForegroundColor = color.RGBA{0xF5, 0xE1, 0xA4, 0xFF}
+	pngBytes, err := qr.PNG(220)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "二维码生成失败")
 		return
@@ -1036,16 +1045,23 @@ func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, 
 	replyStr := fullReply.String()
 	replyChars := len([]rune(replyStr))
 	if err != nil {
+		// 将完整底层错误信息写入后台数据库，方便管理员排查，绝不裸露给前台用户
+		loggedReply := fmt.Sprintf("[系统错误日志] %s", err.Error())
+		if replyStr != "" {
+			loggedReply = replyStr + "\n\n" + loggedReply
+		}
 		if recID > 0 {
-			_ = s.store.UpdateAIMetrics(recID, replyStr, s.llmClient.Model(), "失败", durationMs, replyChars)
+			_ = s.store.UpdateAIMetrics(recID, loggedReply, s.llmClient.Model(), "失败", durationMs, replyChars)
 		}
 		code := "LLM_ERROR"
+		userMsg := friendlyAIError(err)
 		if errors.Is(err, llm.ErrNotConfigured) {
 			code = "LLM_NOT_CONFIGURED"
+			userMsg = err.Error()
 		}
 		sendEvent("error", map[string]any{
 			"code":    code,
-			"message": err.Error(),
+			"message": userMsg,
 		})
 		sendEvent("done", map[string]any{"ok": false})
 		return
@@ -1055,4 +1071,21 @@ func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, 
 		_ = s.store.UpdateAIMetrics(recID, replyStr, s.llmClient.Model(), "成功", durationMs, replyChars)
 	}
 	sendEvent("done", map[string]any{"ok": true})
+}
+
+func friendlyAIError(err error) string {
+	if err == nil {
+		return "推演服务偶发波动，请稍后重试"
+	}
+	low := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(low, "503") || strings.Contains(low, "service_busy") || strings.Contains(low, "429") || strings.Contains(low, "rate") || strings.Contains(low, "overloaded"):
+		return "当前观星问卜人数较多，服务暂时繁忙，请稍候几秒后点击重新推演"
+	case strings.Contains(low, "timeout") || strings.Contains(low, "deadline") || strings.Contains(low, "eof"):
+		return "推演连接响应超时，请点击下方按钮重新推演"
+	case strings.Contains(low, "401") || strings.Contains(low, "403") || strings.Contains(low, "invalid_api_key"):
+		return "推演服务暂时维护中，请稍后再试"
+	default:
+		return "当前网络或推演服务偶发波动，请点击下方按钮重新推演"
+	}
 }

@@ -1144,15 +1144,16 @@ window.ShareCard = (function () {
     const by = h - boxH - 44;
 
     ctx.save();
-    ctx.fillStyle = 'rgba(11, 13, 20, 0.92)';
+    ctx.fillStyle = 'rgba(13, 15, 22, 0.94)';
     ctx.fillRect(bx, by, boxW, boxH);
-    ctx.strokeStyle = 'rgba(212, 175, 55, 0.65)';
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.62)';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(bx, by, boxW, boxH);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 4, by + 4, boxW - 8, boxH - 8);
 
-    // 白色衬底确保所有手机相机秒扫
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(bx + pad - 2, by + pad - 2, qrSize + 4, qrSize + 4);
+    // 暗黑玄墨底 + 鎏金二维码，与古风签图浑然一体
     ctx.drawImage(qrImg, bx + pad, by + pad, qrSize, qrSize);
 
     ctx.textAlign = 'center';

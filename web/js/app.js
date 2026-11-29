@@ -919,8 +919,8 @@
       });
     } catch (err) {
       $('ai-status').textContent = '推演异常';
-      updateAIStatusBar('error', err.message || '请求异常');
-      $('ai-output').innerHTML = `<p style="color:#f06a5a">${err.message}</p>`;
+      updateAIStatusBar('error', '当前网络或推演服务偶发波动，请稍候片刻后重试');
+      renderRetryBox('当前网络或推演服务偶发波动，请稍候片刻后点击下方按钮重新推演');
     } finally {
       finishReadingUI('btn-personal-submit');
     }
@@ -989,8 +989,8 @@
       });
     } catch (err) {
       $('ai-status').textContent = '推演异常';
-      updateAIStatusBar('error', err.message || '请求异常');
-      $('ai-output').innerHTML = `<p style="color:#f06a5a">${err.message}</p>`;
+      updateAIStatusBar('error', '当前网络或推演服务偶发波动，请稍候片刻后重试');
+      renderRetryBox('当前网络或推演服务偶发波动，请稍候片刻后点击下方按钮重新推演');
     } finally {
       finishReadingUI('btn-hepan-submit');
     }
@@ -1202,8 +1202,8 @@
       });
     } catch (err) {
       $('ai-status').textContent = '解读异常';
-      updateAIStatusBar('error', err.message || '请求异常');
-      $('ai-output').innerHTML = `<p style="color:#f06a5a">${err.message}</p>`;
+      updateAIStatusBar('error', '当前网络或推演服务偶发波动，请稍候片刻后重试');
+      renderRetryBox('当前网络或推演服务偶发波动，请稍候片刻后点击下方按钮重新推演');
     } finally {
       finishReadingUI('btn-constellation-submit');
     }
@@ -1282,8 +1282,8 @@
       });
     } catch (err) {
       $('ai-status').textContent = '抽牌异常';
-      updateAIStatusBar('error', err.message || '请求异常');
-      $('ai-output').innerHTML = `<p style="color:#f06a5a">${err.message}</p>`;
+      updateAIStatusBar('error', '当前网络或推演服务偶发波动，请稍候片刻后重试');
+      renderRetryBox('当前网络或推演服务偶发波动，请稍候片刻后点击下方按钮重新推演');
     } finally {
       finishReadingUI('btn-tarot-submit');
     }
@@ -1374,8 +1374,8 @@
       });
     } catch (err) {
       $('ai-status').textContent = '起卦异常';
-      updateAIStatusBar('error', err.message || '请求异常');
-      $('ai-output').innerHTML = `<p style="color:#f06a5a">${err.message}</p>`;
+      updateAIStatusBar('error', '当前网络或推演服务偶发波动，请稍候片刻后重试');
+      renderRetryBox('当前网络或推演服务偶发波动，请稍候片刻后点击下方按钮重新推演');
     } finally {
       finishReadingUI('btn-divination-submit');
     }
@@ -1439,8 +1439,8 @@
       });
     } catch (err) {
       $('ai-status').textContent = '抽签异常';
-      updateAIStatusBar('error', err.message || '请求异常');
-      $('ai-output').innerHTML = `<p style="color:#f06a5a">${err.message}</p>`;
+      updateAIStatusBar('error', '当前网络或推演服务偶发波动，请稍候片刻后重试');
+      renderRetryBox('当前网络或推演服务偶发波动，请稍候片刻后点击下方按钮重新推演');
     } finally {
       finishReadingUI('btn-lot-submit');
     }
@@ -1727,6 +1727,38 @@
     stopStatusTimer();
   }
 
+  function retryCurrentReading() {
+    if (state.streaming) return;
+    switch (state.mode) {
+      case 'hepan': runHepanReading(); break;
+      case 'constellation': runConstellationAnalyze(); break;
+      case 'tarot': runTarotDraw(); break;
+      case 'divination': runDivinationCast(); break;
+      case 'lot': runLotDraw(); break;
+      default: runPersonalReading(); break;
+    }
+  }
+
+  function renderRetryBox(friendlyMsg) {
+    const out = $('ai-output');
+    const safeMsg = escHtml(friendlyMsg || '当前观星问卜人数较多，服务暂时繁忙，请稍候片刻后点击重新推演');
+    const boxHtml = `
+      <div class="ai-retry-box">
+        <div class="ai-retry-msg">✦ ${safeMsg}</div>
+        <button type="button" class="btn-retry" id="btn-retry-reading">↻ 重新推演</button>
+      </div>
+    `;
+    if (!state.aiText) {
+      out.innerHTML = boxHtml;
+    } else {
+      out.innerHTML += boxHtml;
+    }
+    const retryBtn = $('btn-retry-reading');
+    if (retryBtn) {
+      retryBtn.addEventListener('click', retryCurrentReading);
+    }
+  }
+
   function handleStreamError(err) {
     if (err && err.code === 'LLM_NOT_CONFIGURED') {
       $('ai-status').textContent = '待配置 API Key';
@@ -1734,9 +1766,12 @@
       $('ai-output').innerHTML = '';
       $('llm-config-guide').classList.remove('hidden');
     } else {
+      const msg = (err && err.message && err.message.length <= 80 && !/[{}]/.test(err.message))
+        ? err.message
+        : '当前观星问卜人数较多，服务暂时繁忙，请稍候片刻后点击重新推演';
       $('ai-status').textContent = '解读中断';
-      updateAIStatusBar('error', err.message || '请求中断，请重试');
-      $('ai-output').innerHTML += `<p style="color:#f06a5a;margin-top:10px">提示：${err.message || '请求失败'}</p>`;
+      updateAIStatusBar('error', msg);
+      renderRetryBox(msg);
     }
   }
 
@@ -1934,7 +1969,7 @@
       onReady(img);
     };
     const shareUrl = `${window.location.origin}/?from=share`;
-    img.src = `/api/qrcode?text=${encodeURIComponent(shareUrl)}`;
+    img.src = `/api/qrcode?text=${encodeURIComponent(shareUrl)}&v=2`;
   }
 
   function renderCurrentShareCard() {
