@@ -71,8 +71,8 @@
       <h1 class="hero-title">五行算命大师</h1>
       <p class="hero-sub">精准四柱排盘 × 东方命理美学，读懂你的天赋底色、每日运势与缘分契合</p>
 
-      <!-- 模式切换（五大术数） -->
-      <nav class="mode-tabs mode-tabs-5" role="tablist">
+      <!-- 模式切换（六大术数：移动端 3×2 完美对称） -->
+      <nav class="mode-tabs mode-tabs-6" role="tablist">
         <button class="mode-tab active" data-mode="personal" role="tab" aria-selected="true">
           <span class="tab-icon">✦</span> 八字精批
         </button>
@@ -81,6 +81,9 @@
         </button>
         <button class="mode-tab" data-mode="constellation" role="tab" aria-selected="false">
           <span class="tab-icon">★</span> 十二星座
+        </button>
+        <button class="mode-tab" data-mode="tarot" role="tab" aria-selected="false">
+          <span class="tab-icon">☾</span> 韦特塔罗
         </button>
         <button class="mode-tab" data-mode="divination" role="tab" aria-selected="false">
           <span class="tab-icon">☯</span> 周易起卦
@@ -398,6 +401,46 @@
       </button>
     </section>
 
+    <!-- 韦特塔罗（三张牌阵：过去 · 现在 · 未来）表单 -->
+    <section id="panel-tarot" class="card form-card hidden">
+      <div class="card-corner tl"></div>
+      <div class="card-corner tr"></div>
+      <div class="card-corner bl"></div>
+      <div class="card-corner br"></div>
+
+      <div class="form-grid">
+        <div class="field field-full">
+          <label>占卜主题（22 张大阿卡纳 · 时间之流三张牌阵）</label>
+          <div class="pill-group" id="t-cat-group">
+            <button type="button" class="pill active" data-value="综合抉择">综合抉择</button>
+            <button type="button" class="pill" data-value="感情关系">感情关系</button>
+            <button type="button" class="pill" data-value="事业前程">事业前程</button>
+            <button type="button" class="pill" data-value="财运机遇">财运机遇</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>你的称呼（选填）</label>
+          <input type="text" id="t-name" placeholder="如：林青云 / 有缘人" maxlength="16" />
+        </div>
+
+        <div class="field">
+          <label>牌阵说明</label>
+          <div class="tarot-hint-box">静心默念问题，系统将为你洗牌并随机抽取「过去 · 现在 · 未来」三张大阿卡纳（含正/逆位）</div>
+        </div>
+
+        <div class="field field-full">
+          <label>心中默念你想占卜的问题（越具体解牌越准）</label>
+          <input type="text" id="t-question" placeholder="例如：我和 TA 接下来的关系走向如何？近期适合开启新计划吗？" maxlength="100" />
+        </div>
+      </div>
+
+      <button type="button" id="btn-tarot-submit" class="btn-primary">
+        <span class="btn-glow"></span>
+        <span>洗牌起阵 · 抽取三张塔罗牌</span>
+      </button>
+    </section>
+
     <!-- 周易起卦（梅花易数）表单 -->
     <section id="panel-divination" class="card form-card hidden">
       <div class="card-corner tl"></div>
@@ -568,6 +611,20 @@
         <div id="con-body"></div>
       </section>
 
+      <!-- 韦特塔罗三张牌阵卡片 -->
+      <section id="tarot-card" class="card chart-card hidden">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title" id="tarot-title">韦特塔罗 · 时间之流三张牌阵</h2>
+            <p class="section-meta" id="tarot-meta"></p>
+          </div>
+          <button type="button" id="btn-export-tarot" class="btn-outline">
+            <span>✦</span> 生成古风塔罗签
+          </button>
+        </div>
+        <div id="tarot-body"></div>
+      </section>
+
       <!-- 周易梅花易数卦象卡片 -->
       <section id="divination-card" class="card chart-card hidden">
         <div class="section-head">
@@ -730,6 +787,10 @@ LLM_MODEL=deepseek-chat</pre>
             <input type="text" id="share-signature" value="观星阁 · 五行算命大师 · 免费精准排盘" maxlength="32" />
             <button type="button" id="btn-refresh-card" class="btn-outline">刷新</button>
           </div>
+          <label class="share-qr-toggle">
+            <input type="checkbox" id="share-with-qr" checked />
+            <span>右下角附带「扫码测同款」二维码（方便分享好友）</span>
+          </label>
           <button type="button" id="btn-download-card" class="btn-primary">
             <span>下载高清图片 PNG</span>
           </button>

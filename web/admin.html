@@ -79,6 +79,7 @@
             <option value="bazi">八字精批</option>
             <option value="hepan">缘分合盘</option>
             <option value="constellation">十二星座</option>
+            <option value="tarot">韦特塔罗</option>
             <option value="divination">周易起卦</option>
             <option value="lot">观星灵签</option>
             <option value="naming">五行赐名</option>
@@ -91,6 +92,7 @@
             <option value="all">全部 AI 状态</option>
             <option value="成功">AI 成功</option>
             <option value="失败">AI 失败</option>
+            <option value="限流">触发限流</option>
             <option value="未配置">未配置 Key</option>
           </select>
           <select id="filter-pagesize" style="width:110px;">
@@ -101,6 +103,7 @@
           <input type="text" id="filter-kw" placeholder="搜索姓名、生日、IP、归属地、渠道、访客ID、问题..." />
           <button type="button" id="btn-search" class="btn-outline">查询 / 刷新</button>
           <button type="button" id="btn-reset" class="btn-outline">重置</button>
+          <button type="button" id="btn-export-csv" class="btn-outline">⬇ 导出 CSV</button>
         </div>
 
         <div class="md-table-wrap">
@@ -350,6 +353,42 @@
         $('filter-status').value = 'all';
         $('filter-kw').value = '';
         loadDashboard(1);
+      });
+      $('btn-export-csv').addEventListener('click', async () => {
+        const btn = $('btn-export-csv');
+        const oldText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = '导出中...';
+        try {
+          const type = $('filter-type').value;
+          const aiStatus = $('filter-status').value;
+          const kw = $('filter-kw').value.trim();
+          const resp = await fetch(`/api/admin/export?type=${encodeURIComponent(type)}&ai_status=${encodeURIComponent(aiStatus)}&keyword=${encodeURIComponent(kw)}`, {
+            headers: { Authorization: `Bearer ${getToken()}` },
+          });
+          if (resp.status === 401) {
+            sessionStorage.removeItem(KEY);
+            showLogin('登录已过期，请重新登录');
+            return;
+          }
+          if (!resp.ok) throw new Error('导出失败');
+          const blob = await resp.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          const d = new Date();
+          const pad = (n) => String(n).padStart(2, '0');
+          a.href = url;
+          a.download = `观星阁测算记录_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.csv`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+        } catch (err) {
+          alert(err.message || '导出失败，请稍后重试');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = oldText;
+        }
       });
       $('filter-type').addEventListener('change', () => loadDashboard(1));
       $('filter-status').addEventListener('change', () => loadDashboard(1));

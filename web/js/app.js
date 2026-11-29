@@ -94,6 +94,7 @@
     currentHepan: null,
     currentConstellation: null,
     selectedSign: 'leo',
+    currentTarot: null,
     currentDivination: null,
     currentLot: null,
     currentLotQuestion: '',
@@ -106,6 +107,7 @@
     streaming: false,
     timerId: null,
     startedAt: 0,
+    shareQRImg: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -385,12 +387,14 @@
         $('panel-personal').classList.toggle('hidden', state.mode !== 'personal');
         $('panel-hepan').classList.toggle('hidden', state.mode !== 'hepan');
         $('panel-constellation').classList.toggle('hidden', state.mode !== 'constellation');
+        $('panel-tarot').classList.toggle('hidden', state.mode !== 'tarot');
         $('panel-divination').classList.toggle('hidden', state.mode !== 'divination');
         $('panel-lot').classList.toggle('hidden', state.mode !== 'lot');
         const hasRes =
           (state.mode === 'personal' && state.currentChart) ||
           (state.mode === 'hepan' && state.currentHepan) ||
           (state.mode === 'constellation' && state.currentConstellation) ||
+          (state.mode === 'tarot' && state.currentTarot) ||
           (state.mode === 'divination' && state.currentDivination) ||
           (state.mode === 'lot' && state.currentLot);
         $('result-area').classList.toggle('hidden', !hasRes);
@@ -447,6 +451,7 @@
     $('btn-personal-submit').addEventListener('click', runPersonalReading);
     $('btn-hepan-submit').addEventListener('click', runHepanReading);
     $('btn-constellation-submit').addEventListener('click', runConstellationAnalyze);
+    $('btn-tarot-submit').addEventListener('click', runTarotDraw);
     $('btn-divination-submit').addEventListener('click', runDivinationCast);
     $('btn-lot-submit').addEventListener('click', runLotDraw);
     $('btn-run-naming').addEventListener('click', runNamingReading);
@@ -473,6 +478,7 @@
     $('btn-open-hepan-share').addEventListener('click', () => openShareModal('hepan'));
     $('btn-export-daily').addEventListener('click', () => openShareModal('daily'));
     $('btn-export-constellation').addEventListener('click', () => openShareModal('constellation'));
+    $('btn-export-tarot').addEventListener('click', () => openShareModal('tarot'));
     $('btn-export-divination').addEventListener('click', () => openShareModal('divination'));
     $('btn-export-lot').addEventListener('click', () => openShareModal('lot'));
     $('btn-export-reading').addEventListener('click', () => openShareModal('reading'));
@@ -481,6 +487,7 @@
     $('btn-close-modal').addEventListener('click', closeShareModal);
     $('modal-backdrop').addEventListener('click', closeShareModal);
     $('btn-refresh-card').addEventListener('click', renderCurrentShareCard);
+    $('share-with-qr').addEventListener('change', renderCurrentShareCard);
     $('btn-download-card').addEventListener('click', () => {
       const canvas = $('share-canvas');
       const filename = buildExportFilename(currentShareType);
@@ -664,6 +671,7 @@
     $('naming-card').classList.add('hidden');
     $('hepan-chart-card').classList.add('hidden');
     $('constellation-card').classList.add('hidden');
+    $('tarot-card').classList.add('hidden');
     $('divination-card').classList.add('hidden');
     $('lot-card').classList.add('hidden');
   }
@@ -1181,6 +1189,90 @@
     }
   }
 
+  // --- 韦特塔罗三张牌阵 ---
+  function renderTarotCardUI(t) {
+    hideAllSummaryCards();
+    $('tarot-card').classList.remove('hidden');
+    $('tarot-title').textContent = `韦特塔罗 · ${t.category || '时间之流'}`;
+    $('tarot-meta').textContent = `${t.name || '有缘人'} · 抽牌时间 ${t.drawn_at || ''} · 22张大阿卡纳`;
+
+    const cardsHtml = (t.cards || []).map((c) => `
+      <div class="tarot-card-item ${c.reversed ? 'is-reversed' : ''}">
+        <div class="tarot-pos">${c.position}</div>
+        <div class="tarot-roman">${c.roman} · ${c.element}元素</div>
+        <div class="tarot-symbol">${c.symbol || '✦'}</div>
+        <div class="tarot-orient">${c.orient_text}</div>
+        <div class="tarot-name">${c.name}</div>
+        <div class="tarot-en">${c.en_name}</div>
+        <div class="tarot-key">${c.keyword}</div>
+      </div>
+    `).join('');
+
+    $('tarot-body').innerHTML = `
+      <div class="tarot-grid">${cardsHtml}</div>
+      <div class="hepan-metrics">
+        <div class="metric-box"><div class="metric-k">✦ 所问之事</div><div class="metric-v">${t.question}</div></div>
+        <div class="metric-box"><div class="metric-k">✦ 牌阵脉络</div><div class="metric-v">${(t.cards || []).map((c) => `${c.name}(${c.orient_text})`).join(' → ')}</div></div>
+      </div>
+    `;
+
+    setQuickQuestions([
+      '未来这张牌提示的转机，大概会在什么时候显现？',
+      '针对现在这张牌的卡点，我本周具体该做什么？',
+      '在这件事里，我最容易忽略的隐藏盲区是什么？',
+    ]);
+  }
+
+  async function runTarotDraw() {
+    if (state.streaming) return;
+    const payload = {
+      category: getPillValue('t-cat-group'),
+      name: $('t-name').value.trim(),
+      question: $('t-question').value.trim(),
+    };
+
+    prepareReadingUI('btn-tarot-submit');
+    try {
+      await fetchSSE('/api/tarot/draw', payload, {
+        tarot: (data) => {
+          state.currentTarot = data.tarot;
+          state.currentChart = null;
+          state.currentHepan = null;
+          state.currentConstellation = null;
+          state.currentDivination = null;
+          state.currentLot = null;
+          state.currentContext = data.context;
+          renderTarotCardUI(data.tarot);
+          $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+        status: (s) => updateAIStatusBar('running', s.message || '大师正在深度解读三张塔罗牌...'),
+        reasoning: (d) => appendReasoning(d.text || ''),
+        delta: (d) => {
+          onWritingStarted();
+          state.aiText += d.text || '';
+          $('ai-output').innerHTML = renderMarkdown(state.aiText);
+          $('ai-char-count').textContent = `正文 ${state.aiText.length} 字`;
+          $('btn-export-reading').classList.remove('hidden');
+          $('btn-copy-reading').classList.remove('hidden');
+        },
+        error: (err) => handleStreamError(err),
+        done: (d) => {
+          if (d && d.ok) {
+            $('ai-status').textContent = '解牌完成';
+            updateAIStatusBar('done', '韦特塔罗三张牌阵解读完成，支持复制文本或导出高清塔罗签');
+            state.chatHistory.push({ role: 'assistant', content: state.aiText });
+          }
+        },
+      });
+    } catch (err) {
+      $('ai-status').textContent = '抽牌异常';
+      updateAIStatusBar('error', err.message || '请求异常');
+      $('ai-output').innerHTML = `<p style="color:#f06a5a">${err.message}</p>`;
+    } finally {
+      finishReadingUI('btn-tarot-submit');
+    }
+  }
+
   // --- 周易梅花易数起卦 ---
   function renderHexHTML(role, hex, movingLine, isMain) {
     let linesHtml = '';
@@ -1654,9 +1746,10 @@
       hepan: '合盘签',
       daily: '今日开运日签',
       constellation: '十二星座签',
+      tarot: '韦特塔罗签',
       divination: '梅花易数卦象签',
       lot: '观星灵签',
-      reading: state.currentHepan ? '合盘深度解读' : (state.currentConstellation ? '星座深度解读' : (state.currentDivination ? '周易断卦解读' : (state.currentLot ? '灵签深度解签' : '八字深度解读'))),
+      reading: state.currentHepan ? '合盘深度解读' : (state.currentConstellation ? '星座深度解读' : (state.currentTarot ? '韦特塔罗解牌' : (state.currentDivination ? '周易断卦解读' : (state.currentLot ? '灵签深度解签' : '八字深度解读')))),
       naming: '五行姓名建议',
       chat_single: '大师追问',
       chat_all: '大师追问合集',
@@ -1679,6 +1772,9 @@
       const r = state.currentConstellation;
       const tag = r.mode === 'match' && r.sign_b ? `${r.sign.name}合${r.sign_b.name}` : `${sanitizeFilePart(r.name)}_${r.sign.name}`;
       return `${tag}_${typeLabel}_${ts}.png`;
+    }
+    if (state.currentTarot) {
+      return `韦特塔罗_${sanitizeFilePart(state.currentTarot.name)}_${typeLabel}_${ts}.png`;
     }
     if (state.currentDivination) {
       return `周易起卦_${sanitizeFilePart(state.currentDivination.main_hex.name)}_${typeLabel}_${ts}.png`;
@@ -1703,6 +1799,7 @@
       hepan: '双人缘分合盘签 · 一键保存分享',
       daily: '每日开运日签 · 一键保存分享',
       constellation: '古风星座签 · 一键保存分享',
+      tarot: '韦特塔罗牌阵签 · 一键保存分享',
       divination: '梅花易数卦象签 · 一键保存分享',
       lot: '观星灵签图 · 一键保存分享',
       reading: '大师深度解读长图 · 一键保存发送',
@@ -1761,6 +1858,17 @@
         line2: r.bazi_chart ? `东西方融合：八字日主 ${r.bazi_chart.day_master}（${r.bazi_chart.strength}）` : r.sign.keywords,
       };
     }
+    if (state.currentTarot) {
+      const t = state.currentTarot;
+      return {
+        banner: '观 星 阁 · 韦 特 塔 罗 解 牌 长 卷',
+        stampTop: '塔',
+        stampBot: '罗',
+        title: `${t.name} · 韦特塔罗三张牌阵`,
+        line1: `所问：${(t.question || '').slice(0, 26)}`,
+        line2: (t.cards || []).map((c) => `${c.name}(${c.orient_text})`).join(' · '),
+      };
+    }
     if (state.currentDivination) {
       const d = state.currentDivination;
       return {
@@ -1798,6 +1906,21 @@
     return { banner, stampTop, stampBot, title: '五行命理长卷', line1: '', line2: '' };
   }
 
+  function ensureShareQRImage(onReady) {
+    if (state.shareQRImg && state.shareQRImg.complete && state.shareQRImg.naturalWidth) {
+      onReady(state.shareQRImg);
+      return;
+    }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      state.shareQRImg = img;
+      onReady(img);
+    };
+    const shareUrl = `${window.location.origin}/?from=share`;
+    img.src = `/api/qrcode?text=${encodeURIComponent(shareUrl)}`;
+  }
+
   function renderCurrentShareCard() {
     const canvas = $('share-canvas');
     const sig = $('share-signature').value.trim();
@@ -1819,6 +1942,8 @@
       window.ShareCard.renderDailyCard(canvas, state.currentChart, state.currentDaily, sig);
     } else if (currentShareType === 'constellation' && state.currentConstellation) {
       window.ShareCard.renderConstellationCard(canvas, state.currentConstellation, state.aiText, sig);
+    } else if (currentShareType === 'tarot' && state.currentTarot) {
+      window.ShareCard.renderTarotCard(canvas, state.currentTarot, state.aiText, sig);
     } else if (currentShareType === 'divination' && state.currentDivination) {
       window.ShareCard.renderDivinationCard(canvas, state.currentDivination, state.aiText, sig);
     } else if (currentShareType === 'lot' && state.currentLot) {
@@ -1831,6 +1956,20 @@
       canvas.width = 750;
       canvas.height = 1280;
       window.ShareCard.renderPersonal(canvas, state.currentChart, state.aiText, sig);
+    }
+
+    const withQR = $('share-with-qr') && $('share-with-qr').checked;
+    if (withQR) {
+      if (state.shareQRImg && state.shareQRImg.complete && state.shareQRImg.naturalWidth) {
+        window.ShareCard.drawQRWatermark(canvas, state.shareQRImg);
+      } else {
+        ensureShareQRImage((img) => {
+          if ($('share-with-qr') && $('share-with-qr').checked && !$('share-modal').classList.contains('hidden')) {
+            window.ShareCard.drawQRWatermark(canvas, img);
+            $('share-preview-img').src = canvas.toDataURL('image/png');
+          }
+        });
+      }
     }
     $('share-preview-img').src = canvas.toDataURL('image/png');
   }

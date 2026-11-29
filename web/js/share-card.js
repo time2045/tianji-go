@@ -1009,5 +1009,164 @@ window.ShareCard = (function () {
     ctx.fillText(signature || '观星阁 · 五行算命大师 · 仅供传统文化交流参考', W / 2, totalH - 58);
   }
 
-  return { renderPersonal, renderHepan, renderDailyCard, renderDivinationCard, renderLotCard, renderConstellationCard, renderReadingPoster };
+  // 生成韦特塔罗三张牌阵签图（750 x 1280）
+  function renderTarotCard(canvas, tarot, aiText, signature) {
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    drawBackground(ctx);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = '22px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillText('观 星 阁 · 韦 特 塔 罗 牌 阵', W / 2, 102);
+
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'bold 42px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillText('时间之流 · 三张牌阵', W / 2, 184);
+
+    ctx.fillStyle = '#C9BFA8';
+    ctx.font = '22px "PingFang SC", sans-serif';
+    ctx.fillText(`${tarot.name || '有缘人'}  |  ${tarot.category || '综合抉择'}  |  ${tarot.drawn_at || ''}`, W / 2, 232);
+
+    // 所问问题卡片
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.08)';
+    ctx.fillRect(68, 264, W - 136, 92);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.3)';
+    ctx.strokeRect(68, 264, W - 136, 92);
+    ctx.fillStyle = '#EDE6D6';
+    ctx.font = '22px "PingFang SC", sans-serif';
+    wrapText(ctx, `所问：${tarot.question || '近期运势与方向指引'}`, W / 2, 310, W - 180, 32, 2);
+
+    // 三张大阿卡纳牌面
+    const cards = tarot.cards || [];
+    const cardW = 192;
+    const cardH = 396;
+    const gap = 20;
+    const startX = (W - (cardW * 3 + gap * 2)) / 2;
+    const cardY = 388;
+
+    cards.forEach((c, idx) => {
+      const x = startX + idx * (cardW + gap);
+      const isRev = !!c.reversed;
+
+      // 牌身底色与双金边
+      ctx.fillStyle = isRev ? 'rgba(184, 50, 38, 0.14)' : 'rgba(212, 175, 55, 0.10)';
+      ctx.fillRect(x, cardY, cardW, cardH);
+      ctx.strokeStyle = isRev ? 'rgba(224, 96, 80, 0.65)' : 'rgba(212, 175, 55, 0.58)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, cardY, cardW, cardH);
+      ctx.strokeStyle = 'rgba(212, 175, 55, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 8, cardY + 8, cardW - 16, cardH - 16);
+
+      // 牌位标签（过去/现在/未来）
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#D4AF37';
+      ctx.font = 'bold 18px "PingFang SC", sans-serif';
+      ctx.fillText(c.position || '', x + cardW / 2, cardY + 38);
+
+      // 罗马数字
+      ctx.fillStyle = '#B8AE98';
+      ctx.font = '18px Georgia, serif';
+      ctx.fillText(c.roman || '', x + cardW / 2, cardY + 72);
+
+      // 中心神秘符号（逆位旋转 180°）
+      ctx.save();
+      ctx.translate(x + cardW / 2, cardY + 150);
+      if (isRev) ctx.rotate(Math.PI);
+      ctx.fillStyle = isRev ? '#F0887A' : '#FFF0BF';
+      ctx.font = '56px "Segoe UI Symbol", "Noto Serif SC", serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(c.symbol || '✦', 0, 0);
+      ctx.restore();
+      ctx.textBaseline = 'alphabetic';
+
+      // 正/逆位徽章
+      ctx.fillStyle = isRev ? '#B83226' : 'rgba(212, 175, 55, 0.22)';
+      ctx.fillRect(x + cardW / 2 - 36, cardY + 204, 72, 28);
+      ctx.fillStyle = isRev ? '#FCEBD1' : '#F5E1A4';
+      ctx.font = 'bold 16px "PingFang SC", sans-serif';
+      ctx.fillText(c.orient_text || (isRev ? '逆位' : '正位'), x + cardW / 2, cardY + 224);
+
+      // 中英文牌名
+      ctx.fillStyle = '#F5E1A4';
+      ctx.font = 'bold 26px "Noto Serif SC", serif';
+      ctx.fillText(c.name || '', x + cardW / 2, cardY + 272);
+
+      ctx.fillStyle = '#9E947E';
+      ctx.font = '14px Georgia, sans-serif';
+      ctx.fillText(c.en_name || '', x + cardW / 2, cardY + 298);
+
+      // 关键词
+      ctx.fillStyle = '#DED6C3';
+      ctx.font = '16px "PingFang SC", sans-serif';
+      wrapText(ctx, c.keyword || '', x + cardW / 2, cardY + 336, cardW - 24, 24, 2);
+    });
+
+    // 塔罗总谕
+    const fallbackQuote = cards.map((c) => `${c.name}(${c.orient_text})`).join(' · ');
+    const quote = extractQuote(aiText, fallbackQuote);
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.09)';
+    ctx.fillRect(68, 824, W - 136, 232);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+    ctx.strokeRect(68, 824, W - 136, 232);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = 'bold 22px "Noto Serif SC", serif';
+    ctx.fillText('✦ 牌阵总谕 ✦', W / 2, 868);
+
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'italic 26px "Noto Serif SC", serif';
+    wrapText(ctx, `「 ${quote} 」`, W / 2, 926, W - 180, 42, 3);
+
+    ctx.fillStyle = '#9E947E';
+    ctx.font = '21px sans-serif';
+    ctx.fillText(signature || '观星阁 · 五行算命大师 · 韦特塔罗', W / 2, H - 64);
+  }
+
+  // 在任意签图/长图右下角叠加「扫码测同款」二维码水印
+  function drawQRWatermark(canvas, qrImg) {
+    if (!canvas || !qrImg || !qrImg.complete || !qrImg.naturalWidth) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    const qrSize = 92;
+    const pad = 10;
+    const boxW = qrSize + pad * 2;
+    const boxH = qrSize + pad * 2 + 24;
+    const bx = w - boxW - 44;
+    const by = h - boxH - 44;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(11, 13, 20, 0.92)';
+    ctx.fillRect(bx, by, boxW, boxH);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(bx, by, boxW, boxH);
+
+    // 白色衬底确保所有手机相机秒扫
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(bx + pad - 2, by + pad - 2, qrSize + 4, qrSize + 4);
+    ctx.drawImage(qrImg, bx + pad, by + pad, qrSize, qrSize);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'bold 14px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('扫码测同款', bx + boxW / 2, by + pad + qrSize + 20);
+    ctx.restore();
+  }
+
+  return {
+    renderPersonal,
+    renderHepan,
+    renderDailyCard,
+    renderDivinationCard,
+    renderLotCard,
+    renderConstellationCard,
+    renderTarotCard,
+    renderReadingPoster,
+    drawQRWatermark,
+  };
 })();

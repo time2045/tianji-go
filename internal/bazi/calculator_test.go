@@ -118,6 +118,21 @@ func TestUnknownHourAndDivination(t *testing.T) {
 	if got := ConstellationByDate(3, 21).Code; got != "aries" {
 		t.Errorf("3月21日应为白羊座，实际 %s", got)
 	}
+
+	tarot := DrawTarotSpread(TarotRequest{Question: "近期事业走势如何？", Category: "事业前程", Name: "青云"})
+	if len(tarot.Cards) != 3 {
+		t.Fatalf("塔罗应抽取3张牌，实际 %d", len(tarot.Cards))
+	}
+	seen := map[int]bool{}
+	for _, tc := range tarot.Cards {
+		if seen[tc.ID] {
+			t.Errorf("塔罗牌出现重复: %+v", tc)
+		}
+		seen[tc.ID] = true
+		if tc.Name == "" || tc.Position == "" || tc.OrientText == "" || tc.Keyword == "" {
+			t.Errorf("塔罗牌字段不完整: %+v", tc)
+		}
+	}
 	if got := ConstellationByDate(12, 22).Code; got != "capricorn" {
 		t.Errorf("12月22日应为摩羯座，实际 %s", got)
 	}

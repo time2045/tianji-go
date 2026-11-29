@@ -3,6 +3,7 @@ package server
 import (
 	"crypto/rand"
 	"crypto/subtle"
+	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -14,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	qrcode "github.com/skip2/go-qrcode"
 
 	"fortune-master/internal/bazi"
 	"fortune-master/internal/config"
@@ -33,6 +36,7 @@ type Server struct {
 	llmClient *llm.Client
 	store     *store.Store
 	staticFS  fs.FS
+	limiter   *RateLimiter
 
 	authMu   sync.RWMutex
 	sessions map[string]time.Time // token -> expireAt
@@ -48,6 +52,7 @@ func New(cfg *config.Config, st *store.Store, staticFS fs.FS) *Server {
 		llmClient: llm.NewClient(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel, cfg.LLMProxy),
 		store:     st,
 		staticFS:  staticFS,
+		limiter:   NewRateLimiter(cfg.RateLimitPerMin, cfg.RateLimitPerDay),
 		sessions:  make(map[string]time.Time),
 		attempts:  make(map[string]*loginAttempt),
 		geoCache:  make(map[string]string),
@@ -63,8 +68,10 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("/api/bazi/naming", s.handleBaziNaming)
 	mux.HandleFunc("/api/hepan/analyze", s.handleHepanAnalyze)
 	mux.HandleFunc("/api/constellation/analyze", s.handleConstellationAnalyze)
+	mux.HandleFunc("/api/tarot/draw", s.handleTarotDraw)
 	mux.HandleFunc("/api/divination/cast", s.handleDivinationCast)
 	mux.HandleFunc("/api/lot/draw", s.handleLotDraw)
+	mux.HandleFunc("/api/qrcode", s.handleQRCode)
 	mux.HandleFunc("/api/chat", s.handleChat)
 	mux.HandleFunc("/api/track", s.handleTrack)
 
@@ -74,6 +81,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("/api/admin/logout", s.handleAdminLogout)
 	mux.HandleFunc("/api/admin/records", s.handleAdminRecords)
 	mux.HandleFunc("/api/admin/records/", s.handleAdminRecordDelete)
+	mux.HandleFunc("/api/admin/export", s.handleAdminExport)
 	mux.HandleFunc("/favicon.ico", s.handleFavicon)
 
 	fileServer := http.FileServer(http.FS(s.staticFS))
@@ -529,6 +537,58 @@ func (s *Server) handleLotDraw(w http.ResponseWriter, r *http.Request) {
 	}, prompt.BuildLotMessages(lot, req.Question, req.Category))
 }
 
+func (s *Server) handleTarotDraw(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req bazi.TarotRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	tarot := bazi.DrawTarotSpread(req)
+	ctxText := prompt.FormatTarotContext(tarot)
+
+	cardNames := make([]string, 0, len(tarot.Cards))
+	for _, c := range tarot.Cards {
+		cardNames = append(cardNames, fmt.Sprintf("%s(%s)", c.Name, c.OrientText))
+	}
+	summary := fmt.Sprintf("[%s] %s", tarot.Category, tarot.Question)
+	resSummary := strings.Join(cardNames, " / ")
+	profile := userProfileMeta{UserName: strings.TrimSpace(req.Name)}
+	recID := s.logUserInput(r, "tarot", "韦特塔罗", profile, summary, req, resSummary)
+
+	s.streamSSE(w, r, recID, "tarot", map[string]any{
+		"tarot":   tarot,
+		"context": ctxText,
+	}, prompt.BuildTarotMessages(tarot))
+}
+
+func (s *Server) handleQRCode(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 GET 请求")
+		return
+	}
+	text := strings.TrimSpace(r.URL.Query().Get("text"))
+	if text == "" {
+		writeError(w, http.StatusBadRequest, "缺少 text 参数")
+		return
+	}
+	if len([]rune(text)) > 256 {
+		writeError(w, http.StatusBadRequest, "二维码内容过长")
+		return
+	}
+	pngBytes, err := qrcode.Encode(text, qrcode.Medium, 220)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "二维码生成失败")
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	_, _ = w.Write(pngBytes)
+}
+
 type chatReq struct {
 	Context  string          `json:"context"`
 	History  []llm.Message   `json:"history"`
@@ -790,6 +850,76 @@ func (s *Server) handleAdminRecordDelete(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+func (s *Server) handleAdminExport(w http.ResponseWriter, r *http.Request) {
+	if !s.checkAdminAuth(r) {
+		writeError(w, http.StatusUnauthorized, "管理员口令无效")
+		return
+	}
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 GET 请求")
+		return
+	}
+	recType := r.URL.Query().Get("type")
+	aiStatus := r.URL.Query().Get("ai_status")
+	keyword := r.URL.Query().Get("keyword")
+
+	records, _, err := s.store.QueryRecords(store.QueryFilter{
+		RecordType: recType,
+		AIStatus:   aiStatus,
+		Keyword:    keyword,
+		Limit:      5000,
+		Offset:     0,
+	})
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	nowStr := time.Now().In(time.FixedZone("CST", 8*3600)).Format("20060102_1504")
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="tianji_records_%s.csv"`, nowStr))
+	// 写入 UTF-8 BOM，确保 Excel 直接双击打开不乱码
+	_, _ = w.Write([]byte{0xEF, 0xBB, 0xBF})
+
+	cw := csv.NewWriter(w)
+	_ = cw.Write([]string{
+		"ID", "时间", "业务类型", "姓名", "性别", "年龄", "公历生日", "农历生日", "生肖",
+		"输入摘要", "排盘/抽签摘要", "AI状态", "AI模型", "耗时(ms)", "字数",
+		"IP", "归属地", "来源渠道", "匿名访客ID", "屏幕", "时区", "浏览器", "来源页",
+		"原始输入JSON", "AI回复全文",
+	})
+	for _, rec := range records {
+		_ = cw.Write([]string{
+			strconv.FormatInt(rec.ID, 10),
+			rec.CreatedAt,
+			rec.TypeLabel,
+			rec.UserName,
+			rec.UserGender,
+			rec.UserAge,
+			rec.BirthSolar,
+			rec.BirthLunar,
+			rec.Zodiac,
+			rec.Summary,
+			rec.ResultSummary,
+			rec.AIStatus,
+			rec.AIModel,
+			strconv.FormatInt(rec.AIDurationMs, 10),
+			strconv.Itoa(rec.AIChars),
+			rec.IP,
+			rec.IPLocation,
+			rec.Source,
+			rec.VisitorID,
+			rec.ScreenInfo,
+			rec.ClientTZ,
+			rec.Browser,
+			rec.Referer,
+			rec.InputJSON,
+			rec.AIReply,
+		})
+	}
+	cw.Flush()
+}
+
 func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, initEvent string, initPayload any, messages []llm.Message) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -810,6 +940,19 @@ func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, 
 
 	if initEvent != "" && initPayload != nil {
 		sendEvent(initEvent, initPayload)
+	}
+
+	// 公网防刷 IP 限流保护（排盘/抽牌等本地计算照常展示，仅保护大模型额度）
+	if allowed, msg := s.limiter.Allow(clientIP(r)); !allowed {
+		if recID > 0 {
+			_ = s.store.UpdateAIMetrics(recID, "", s.llmClient.Model(), "限流", 0, 0)
+		}
+		sendEvent("error", map[string]any{
+			"code":    "RATE_LIMITED",
+			"message": msg,
+		})
+		sendEvent("done", map[string]any{"ok": false})
+		return
 	}
 
 	if !s.llmClient.IsConfigured() {

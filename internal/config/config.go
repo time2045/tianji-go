@@ -3,20 +3,23 @@ package config
 import (
 	"bufio"
 	"os"
+	"strconv"
 	"strings"
 )
 
 // Config 应用运行配置
 type Config struct {
-	Port          string
-	LLMBaseURL    string
-	LLMAPIKey     string
-	LLMModel      string
-	LLMProxy      string
-	DatabaseURL   string
-	DBPath        string
-	AdminUsername string
-	AdminPassword string
+	Port            string
+	LLMBaseURL      string
+	LLMAPIKey       string
+	LLMModel        string
+	LLMProxy        string
+	DatabaseURL     string
+	DBPath          string
+	AdminUsername   string
+	AdminPassword   string
+	RateLimitPerMin int
+	RateLimitPerDay int
 }
 
 // Load 优先加载环境变量，同时兼容读取当前目录的 .env 文件
@@ -54,17 +57,34 @@ func Load() *Config {
 		adminPwd = "admin1901"
 	}
 
+	ratePerMin := parseEnvInt("RATE_LIMIT_PER_MIN", 5)
+	ratePerDay := parseEnvInt("RATE_LIMIT_PER_DAY", 30)
+
 	return &Config{
-		Port:          port,
-		LLMBaseURL:    baseURL,
-		LLMAPIKey:     strings.TrimSpace(os.Getenv("LLM_API_KEY")),
-		LLMModel:      model,
-		LLMProxy:      strings.TrimSpace(os.Getenv("LLM_PROXY")),
-		DatabaseURL:   strings.TrimSpace(os.Getenv("DATABASE_URL")),
-		DBPath:        dbPath,
-		AdminUsername: adminUser,
-		AdminPassword: adminPwd,
+		Port:            port,
+		LLMBaseURL:      baseURL,
+		LLMAPIKey:       strings.TrimSpace(os.Getenv("LLM_API_KEY")),
+		LLMModel:        model,
+		LLMProxy:        strings.TrimSpace(os.Getenv("LLM_PROXY")),
+		DatabaseURL:     strings.TrimSpace(os.Getenv("DATABASE_URL")),
+		DBPath:          dbPath,
+		AdminUsername:   adminUser,
+		AdminPassword:   adminPwd,
+		RateLimitPerMin: ratePerMin,
+		RateLimitPerDay: ratePerDay,
 	}
+}
+
+func parseEnvInt(key string, defVal int) int {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return defVal
+	}
+	v, err := strconv.Atoi(raw)
+	if err != nil || v < 0 {
+		return defVal
+	}
+	return v
 }
 
 // IsLLMReady 检查大模型 API Key 是否已配置
