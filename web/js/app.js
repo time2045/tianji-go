@@ -186,6 +186,7 @@
     if (res.month) $('p-month').value = String(res.month);
     if (res.day) $('p-day').value = String(res.day);
     if (res.hour !== undefined) $('p-hour').value = String(res.hour);
+    syncCustomSelects();
 
     const summary = [
       res.name ? `姓名:${res.name}` : '',
@@ -252,6 +253,7 @@
         $('p-month').value = String(r.month);
         $('p-day').value = String(r.day);
         $('p-hour').value = String(r.hour);
+        syncCustomSelects();
       });
       const del = document.createElement('span');
       del.className = 'history-del';
@@ -1468,11 +1470,124 @@
     requestAnimationFrame(tick);
   }
 
+  // --- 自定义暗黑鎏金下拉选择器（自动接管页面所有 <select>，支持桌面浮层与手机底部抽屉）---
+  const customSelectInstances = [];
+
+  function closeAllCustomSelects(exceptWrap) {
+    customSelectInstances.forEach((inst) => {
+      if (inst.wrap !== exceptWrap) inst.wrap.classList.remove('is-open');
+    });
+  }
+
+  function syncCustomSelects() {
+    customSelectInstances.forEach((inst) => inst.sync());
+  }
+
+  function enhanceAllSelects() {
+    document.querySelectorAll('select').forEach((sel) => {
+      if (sel.dataset.enhanced === '1') return;
+      sel.dataset.enhanced = '1';
+
+      const wrap = document.createElement('div');
+      wrap.className = 'g-select';
+      sel.parentNode.insertBefore(wrap, sel);
+      wrap.appendChild(sel);
+      sel.classList.add('native-select-hidden');
+
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'g-select-trigger';
+      trigger.innerHTML = `<span class="g-select-label"></span><svg class="g-select-arrow" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.25L6 7.75L9.5 4.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+      const backdrop = document.createElement('div');
+      backdrop.className = 'g-select-backdrop';
+
+      const menu = document.createElement('div');
+      menu.className = 'g-select-menu';
+
+      const fieldLabel = sel.closest('.field')?.querySelector('label')?.textContent || '请选择';
+      const sheetHead = document.createElement('div');
+      sheetHead.className = 'g-select-sheet-head';
+      sheetHead.innerHTML = `<span>${fieldLabel}</span><button type="button" class="g-select-sheet-close">完成</button>`;
+      sheetHead.querySelector('.g-select-sheet-close').addEventListener('click', (e) => {
+        e.stopPropagation();
+        wrap.classList.remove('is-open');
+      });
+      menu.appendChild(sheetHead);
+
+      const listBox = document.createElement('div');
+      menu.appendChild(listBox);
+
+      const labelSpan = trigger.querySelector('.g-select-label');
+
+      function rebuildOptions() {
+        listBox.innerHTML = '';
+        Array.from(sel.options).forEach((opt) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'g-select-option' + (opt.value === sel.value ? ' is-selected' : '');
+          btn.textContent = opt.textContent;
+          btn.dataset.value = opt.value;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            sel.value = opt.value;
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+            sync();
+            wrap.classList.remove('is-open');
+          });
+          listBox.appendChild(btn);
+        });
+      }
+
+      function sync() {
+        const activeOpt = sel.options[sel.selectedIndex];
+        labelSpan.textContent = activeOpt ? activeOpt.textContent : '';
+        listBox.querySelectorAll('.g-select-option').forEach((b) => {
+          b.classList.toggle('is-selected', b.dataset.value === sel.value);
+        });
+      }
+
+      trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = !wrap.classList.contains('is-open');
+        closeAllCustomSelects(wrap);
+        if (willOpen) {
+          wrap.classList.add('is-open');
+          const cur = listBox.querySelector('.g-select-option.is-selected');
+          if (cur) {
+            requestAnimationFrame(() => cur.scrollIntoView({ block: 'center' }));
+          }
+        } else {
+          wrap.classList.remove('is-open');
+        }
+      });
+
+      backdrop.addEventListener('click', (e) => {
+        e.stopPropagation();
+        wrap.classList.remove('is-open');
+      });
+
+      wrap.appendChild(trigger);
+      wrap.appendChild(backdrop);
+      wrap.appendChild(menu);
+
+      rebuildOptions();
+      sync();
+      customSelectInstances.push({ wrap, sel, sync });
+    });
+
+    document.addEventListener('click', () => closeAllCustomSelects(null));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeAllCustomSelects(null);
+    });
+  }
+
   // 初始化
   initStarfield();
   initDateSelectors('p', 1998, 8, 16, 10);
   initDateSelectors('a', 1998, 5, 18, 10);
   initDateSelectors('b', 1999, 10, 6, 20);
+  enhanceAllSelects();
   renderHistoryBar();
   bindControls();
 })();
