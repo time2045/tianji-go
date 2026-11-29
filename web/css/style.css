@@ -165,6 +165,10 @@ html, body {
   overflow-x: auto;
   padding-bottom: 4px;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.history-list::-webkit-scrollbar {
+  display: none;
 }
 .history-chip {
   display: inline-flex;
@@ -849,9 +853,9 @@ select option {
 
 .wx-row {
   display: grid;
-  grid-template-columns: 28px 1fr 42px 52px;
+  grid-template-columns: 26px 1fr 38px 60px;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 10px;
   font-size: 13px;
 }
@@ -1480,6 +1484,38 @@ select option {
 
 /* 移动端深度适配 */
 @media (max-width: 720px) {
+  .hero {
+    margin-bottom: 18px;
+  }
+  .hero-badge {
+    padding: 4px 10px 4px 6px;
+    gap: 6px;
+    max-width: 100%;
+  }
+  .badge-text {
+    font-size: 11px;
+    letter-spacing: 0.2px;
+  }
+  .hero-sub {
+    font-size: 13px;
+    margin-bottom: 16px;
+    padding: 0 6px;
+  }
+  .mode-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 6px;
+    border-radius: 16px;
+  }
+  .mode-tab {
+    justify-content: center;
+    padding: 10px 8px;
+    font-size: 13.5px;
+    border-radius: 11px;
+    min-height: 40px;
+  }
   .form-grid, .hepan-columns, .wuxing-panel, .hepan-metrics, .daily-grid {
     grid-template-columns: 1fr;
   }
@@ -1494,8 +1530,19 @@ select option {
     font-size: 16px; /* 防止 iOS 聚焦自动放大 */
     min-height: 44px;
   }
+  .date-row {
+    gap: 6px;
+  }
+  .date-row select {
+    padding: 8px 6px;
+    font-size: 15px;
+  }
   .seg-btn, .pill, .btn-outline, .quick-q {
     min-height: 36px;
+  }
+  .pill {
+    padding: 6px 11px;
+    font-size: 12.5px;
   }
   .pillars-grid {
     gap: 6px;
@@ -1505,22 +1552,52 @@ select option {
   }
   .p-char { font-size: 24px; }
   .p-hidden, .p-nayin, .p-kong { font-size: 10.5px; }
+  .hex-grid {
+    gap: 8px;
+  }
+  .hex-box {
+    padding: 10px 6px;
+  }
+  .hex-name {
+    font-size: 15px;
+    margin-bottom: 8px;
+  }
+  .hex-lines {
+    width: 86%;
+    gap: 5px;
+  }
+  .yao-line {
+    height: 6px;
+  }
+  .hex-sub {
+    font-size: 10.5px;
+  }
+  .lot-poem {
+    font-size: 16.5px;
+    line-height: 1.95;
+  }
   .card {
     padding: 16px 12px;
     border-radius: 15px;
   }
-  .mode-tabs {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+  .section-head {
+    gap: 10px;
   }
-  .mode-tab {
-    justify-content: center;
-    padding: 10px 8px;
-    font-size: 13.5px;
+  .section-title {
+    font-size: 18px;
   }
   .dayun-track {
     -webkit-overflow-scrolling: touch;
+    grid-template-columns: repeat(8, minmax(74px, 1fr));
+    scrollbar-width: none;
+  }
+  .dayun-track::-webkit-scrollbar {
+    display: none;
+  }
+  .btn-primary {
+    font-size: 15.5px;
+    letter-spacing: 1.5px;
+    padding: 14px 14px;
   }
   .chat-input-bar {
     flex-direction: column;
