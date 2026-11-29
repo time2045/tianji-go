@@ -353,17 +353,43 @@ func (s *Server) handleConstellationAnalyze(w http.ResponseWriter, r *http.Reque
 	var profile userProfileMeta
 	var summary, resSummary string
 	if res.Mode == "match" && res.SignB != nil {
-		profile = userProfileMeta{UserName: res.Sign.Name + " × " + res.SignB.Name}
-		summary = fmt.Sprintf("星座配对 · %s · %s × %s", res.Relation, res.Sign.Name, res.SignB.Name)
+		ageA := calcAgeStr(res.BirthSolar)
+		ageB := calcAgeStr(res.BirthSolarB)
+		agePair := ""
+		if ageA != "" || ageB != "" {
+			agePair = strings.TrimSpace(ageA + " × " + ageB)
+		}
+		birthSolarPair := strings.Trim(res.BirthSolar+" | "+res.BirthSolarB, " |")
+		if birthSolarPair == "" {
+			birthSolarPair = res.Sign.Name + " × " + res.SignB.Name
+		}
+		birthLunarPair := strings.Trim(res.BirthLunar+" | "+res.BirthLunarB, " |")
+		zodiacPair := strings.Trim(res.Zodiac+" × "+res.ZodiacB, " ×")
+		profile = userProfileMeta{
+			UserName:   res.Name + " × " + res.NameB,
+			UserGender: res.Gender + " × " + res.GenderB,
+			UserAge:    agePair,
+			BirthSolar: birthSolarPair,
+			BirthLunar: birthLunarPair,
+			Zodiac:     zodiacPair,
+		}
+		summary = fmt.Sprintf("星座配对 · %s · %s(%s) × %s(%s)", res.Relation, res.Name, res.Sign.Name, res.NameB, res.SignB.Name)
 		resSummary = fmt.Sprintf("契合度 %d/100｜%s", res.MatchScore, res.MatchType)
 	} else {
 		if res.BaziChart != nil {
 			profile = profileFromChart(res.BaziChart)
 		} else {
+			solarText := res.BirthSolar
+			if solarText == "" {
+				solarText = res.Sign.Name + " (" + res.Sign.DateRange + ")"
+			}
 			profile = userProfileMeta{
 				UserName:   res.Name,
 				UserGender: res.Gender,
-				BirthSolar: res.Sign.Name + " (" + res.Sign.DateRange + ")",
+				UserAge:    calcAgeStr(res.BirthSolar),
+				BirthSolar: solarText,
+				BirthLunar: res.BirthLunar,
+				Zodiac:     res.Zodiac,
 			}
 		}
 		summary = fmt.Sprintf("%s%s · 关注:%s", res.Sign.Name, res.Sign.Symbol, res.Focus)

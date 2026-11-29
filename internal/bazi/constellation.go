@@ -170,33 +170,46 @@ func ConstellationByCode(code string) (ConstellationInfo, bool) {
 // ConstellationRequest 星座解析/配对请求
 type ConstellationRequest struct {
 	Mode         string `json:"mode"`          // "personal" | "match"
-	Name         string `json:"name"`          // 姓名（选填）
+	Name         string `json:"name"`          // 本人姓名（选填）
 	Gender       string `json:"gender"`        // "female" | "male"
 	Sign         string `json:"sign"`          // 星座代码（personal 模式或 match 甲方）
+	NameB        string `json:"name_b"`        // match 乙方姓名（选填）
+	GenderB      string `json:"gender_b"`      // match 乙方性别
 	SignB        string `json:"sign_b"`        // match 乙方星座代码
 	Relation     string `json:"relation"`      // match 关系定位
 	Focus        string `json:"focus"`         // 个人关注方向：综合性格/感情恋爱/事业搞钱/近期星象
-	WithBazi     bool   `json:"with_bazi"`     // 是否同时结合出生年月日进行「八字 × 星座」融合分析
+	WithBazi     bool   `json:"with_bazi"`     // 是否结合出生年月日
 	CalendarType string `json:"calendar_type"` // solar | lunar
 	Year         int    `json:"year"`
 	Month        int    `json:"month"`
 	Day          int    `json:"day"`
+	YearB        int    `json:"year_b"`
+	MonthB       int    `json:"month_b"`
+	DayB         int    `json:"day_b"`
 }
 
 // ConstellationResult 星座结构化结果
 type ConstellationResult struct {
-	Mode          string            `json:"mode"`
-	Name          string            `json:"name"`
-	Gender        string            `json:"gender"`
-	Focus         string            `json:"focus"`
-	Sign          ConstellationInfo `json:"sign"`
-	SignB         *ConstellationInfo `json:"sign_b,omitempty"`
-	Relation      string            `json:"relation,omitempty"`
-	TodayScore    int               `json:"today_score"`     // 今日星象能量分
-	MatchScore    int               `json:"match_score,omitempty"`
-	MatchType     string            `json:"match_type,omitempty"`
-	ElementRel    string            `json:"element_rel,omitempty"`
-	BaziChart     *ChartResult      `json:"bazi_chart,omitempty"` // 东西方融合时的八字摘要
+	Mode       string             `json:"mode"`
+	Name       string             `json:"name"`
+	Gender     string             `json:"gender"`
+	BirthSolar string             `json:"birth_solar,omitempty"`
+	BirthLunar string             `json:"birth_lunar,omitempty"`
+	Zodiac     string             `json:"zodiac,omitempty"`
+	NameB      string             `json:"name_b,omitempty"`
+	GenderB    string             `json:"gender_b,omitempty"`
+	BirthSolarB string            `json:"birth_solar_b,omitempty"`
+	BirthLunarB string            `json:"birth_lunar_b,omitempty"`
+	ZodiacB    string             `json:"zodiac_b,omitempty"`
+	Focus      string             `json:"focus"`
+	Sign       ConstellationInfo  `json:"sign"`
+	SignB      *ConstellationInfo `json:"sign_b,omitempty"`
+	Relation   string             `json:"relation,omitempty"`
+	TodayScore int                `json:"today_score"`
+	MatchScore int                `json:"match_score,omitempty"`
+	MatchType  string             `json:"match_type,omitempty"`
+	ElementRel string             `json:"element_rel,omitempty"`
+	BaziChart  *ChartResult       `json:"bazi_chart,omitempty"`
 }
 
 // AnalyzeConstellation 生成个人星座精析或双人星座配对结构化数据
@@ -207,7 +220,11 @@ func AnalyzeConstellation(req ConstellationRequest) (*ConstellationResult, error
 	}
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
-		name = "有缘人"
+		if mode == "match" {
+			name = "本人"
+		} else {
+			name = "有缘人"
+		}
 	}
 	genderText := "女"
 	if req.Gender == "male" {
@@ -220,8 +237,10 @@ func AnalyzeConstellation(req ConstellationRequest) (*ConstellationResult, error
 
 	var baziChart *ChartResult
 	var sign ConstellationInfo
+	var birthSolarA, birthLunarA, zodiacA string
 
-	if mode == "personal" && req.WithBazi && req.Year >= 1900 && req.Year <= 2100 && req.Month >= 1 && req.Month <= 12 && req.Day >= 1 && req.Day <= 31 {
+	hasBirthA := req.Year >= 1900 && req.Year <= 2100 && req.Month >= 1 && req.Month <= 12 && req.Day >= 1 && req.Day <= 31
+	if hasBirthA && (req.WithBazi || mode == "match") {
 		c, err := Calculate(ChartRequest{
 			Name:         name,
 			Gender:       req.Gender,
@@ -235,10 +254,15 @@ func AnalyzeConstellation(req ConstellationRequest) (*ConstellationResult, error
 		if err != nil {
 			return nil, err
 		}
-		baziChart = c
-		// 从公历生日反推精确太阳星座
+		if mode == "personal" && req.WithBazi {
+			baziChart = c
+		}
+		birthSolarA = fmt.Sprintf("%d年%02d月%02d日", req.Year, req.Month, req.Day)
+		birthLunarA = c.LunarDate
+		zodiacA = c.Zodiac
 		var sy, sm, sd int
 		if _, err := fmt.Sscanf(c.SolarDate, "%d年%d月%d日", &sy, &sm, &sd); err == nil {
+			birthSolarA = fmt.Sprintf("%d年%02d月%02d日", sy, sm, sd)
 			sign = ConstellationByDate(sm, sd)
 		}
 	}
@@ -252,7 +276,6 @@ func AnalyzeConstellation(req ConstellationRequest) (*ConstellationResult, error
 	}
 
 	now := time.Now().In(cstLoc)
-	// 基于日期与星座稳定生成一个今日星象能量分（76-97）
 	seed := now.Year()*13 + int(now.Month())*31 + now.Day()*17 + len(sign.Code)*7 + int(sign.Code[0])
 	todayScore := 76 + (seed % 22)
 
@@ -260,6 +283,9 @@ func AnalyzeConstellation(req ConstellationRequest) (*ConstellationResult, error
 		Mode:       mode,
 		Name:       name,
 		Gender:     genderText,
+		BirthSolar: birthSolarA,
+		BirthLunar: birthLunarA,
+		Zodiac:     zodiacA,
 		Focus:      focus,
 		Sign:       sign,
 		TodayScore: todayScore,
@@ -267,15 +293,52 @@ func AnalyzeConstellation(req ConstellationRequest) (*ConstellationResult, error
 	}
 
 	if mode == "match" {
-		signB, ok := ConstellationByCode(req.SignB)
-		if !ok {
-			signB = constellations[6]
+		nameB := strings.TrimSpace(req.NameB)
+		if nameB == "" {
+			nameB = "对方"
+		}
+		genderBText := "男"
+		if req.GenderB == "female" {
+			genderBText = "女"
+		}
+		var signB ConstellationInfo
+		var birthSolarB, birthLunarB, zodiacB string
+		hasBirthB := req.YearB >= 1900 && req.YearB <= 2100 && req.MonthB >= 1 && req.MonthB <= 12 && req.DayB >= 1 && req.DayB <= 31
+		if hasBirthB {
+			cb, err := Calculate(ChartRequest{
+				Name:         nameB,
+				Gender:       req.GenderB,
+				CalendarType: "solar",
+				Year:         req.YearB,
+				Month:        req.MonthB,
+				Day:          req.DayB,
+				Hour:         -1,
+				UnknownHour:  true,
+			})
+			if err == nil {
+				birthSolarB = fmt.Sprintf("%d年%02d月%02d日", req.YearB, req.MonthB, req.DayB)
+				birthLunarB = cb.LunarDate
+				zodiacB = cb.Zodiac
+				signB = ConstellationByDate(req.MonthB, req.DayB)
+			}
+		}
+		if signB.Code == "" {
+			s, ok := ConstellationByCode(req.SignB)
+			if !ok {
+				s = constellations[6]
+			}
+			signB = s
 		}
 		rel := strings.TrimSpace(req.Relation)
 		if rel == "" {
 			rel = "恋爱伴侣"
 		}
 		score, matchType, elemRel := calcConstellationMatch(sign, signB)
+		res.NameB = nameB
+		res.GenderB = genderBText
+		res.BirthSolarB = birthSolarB
+		res.BirthLunarB = birthLunarB
+		res.ZodiacB = zodiacB
 		res.SignB = &signB
 		res.Relation = rel
 		res.MatchScore = score

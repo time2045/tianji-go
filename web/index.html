@@ -322,15 +322,63 @@
           </div>
         </div>
 
-        <!-- 双人星座配对子区 -->
-        <div class="field c-only-match hidden">
-          <label>你的星座</label>
-          <select id="c-match-a"></select>
-        </div>
+        <!-- 双人星座配对子区（含双方姓名 + 性别 + 公历生日自动匹配星座） -->
+        <div class="field field-full c-only-match hidden">
+          <div class="hepan-columns" style="margin-bottom:0;">
+            <div class="person-box">
+              <div class="person-title"><span class="dot gold"></span> 第一位（本人）</div>
+              <div class="field">
+                <label>姓名（选填）</label>
+                <input type="text" id="cm-a-name" placeholder="请输入本人姓名" maxlength="14" />
+              </div>
+              <div class="field">
+                <label>性别</label>
+                <div class="segmented small" data-group="cm-a-gender">
+                  <button type="button" class="seg-btn active" data-value="female">女</button>
+                  <button type="button" class="seg-btn" data-value="male">男</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>公历生日（自动匹配星座）</label>
+                <div class="date-row">
+                  <select id="cm-a-year"></select>
+                  <select id="cm-a-month"></select>
+                  <select id="cm-a-day"></select>
+                </div>
+              </div>
+              <div class="field">
+                <label>对应星座</label>
+                <select id="c-match-a"></select>
+              </div>
+            </div>
 
-        <div class="field c-only-match hidden">
-          <label>TA 的星座</label>
-          <select id="c-match-b"></select>
+            <div class="person-box">
+              <div class="person-title"><span class="dot crimson"></span> 第二位（对方）</div>
+              <div class="field">
+                <label>姓名（选填）</label>
+                <input type="text" id="cm-b-name" placeholder="请输入对方姓名" maxlength="14" />
+              </div>
+              <div class="field">
+                <label>性别</label>
+                <div class="segmented small" data-group="cm-b-gender">
+                  <button type="button" class="seg-btn" data-value="female">女</button>
+                  <button type="button" class="seg-btn active" data-value="male">男</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>公历生日（自动匹配星座）</label>
+                <div class="date-row">
+                  <select id="cm-b-year"></select>
+                  <select id="cm-b-month"></select>
+                  <select id="cm-b-day"></select>
+                </div>
+              </div>
+              <div class="field">
+                <label>对应星座</label>
+                <select id="c-match-b"></select>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="field field-full c-only-match hidden">

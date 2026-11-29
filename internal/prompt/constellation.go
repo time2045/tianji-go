@@ -12,13 +12,16 @@ import (
 func FormatConstellationContext(r *bazi.ConstellationResult) string {
 	var sb strings.Builder
 	if r.Mode == "match" && r.SignB != nil {
-		sb.WriteString(fmt.Sprintf("【双人星座配对】%s%s（%s·%s·守护星%s） × %s%s（%s·%s·守护星%s）\n",
-			r.Sign.Name, r.Sign.Symbol, r.Sign.Element, r.Sign.Modality, r.Sign.Ruler,
-			r.SignB.Name, r.SignB.Symbol, r.SignB.Element, r.SignB.Modality, r.SignB.Ruler))
+		sb.WriteString(fmt.Sprintf("【双人星座配对】%s（%s·%s%s·%s·%s） × %s（%s·%s%s·%s·%s）\n",
+			r.Name, r.Gender, r.Sign.Name, r.Sign.Symbol, r.Sign.Element, r.Sign.Modality,
+			r.NameB, r.GenderB, r.SignB.Name, r.SignB.Symbol, r.SignB.Element, r.SignB.Modality))
+		if r.BirthSolar != "" || r.BirthSolarB != "" {
+			sb.WriteString(fmt.Sprintf("双方生日：%s（%s） × %s（%s）\n", r.Name, r.BirthSolar, r.NameB, r.BirthSolarB))
+		}
 		sb.WriteString(fmt.Sprintf("关系定位：%s｜契合度：%d/100（%s）｜四象互动：%s\n",
 			r.Relation, r.MatchScore, r.MatchType, r.ElementRel))
-		sb.WriteString(fmt.Sprintf("- %s特质：%s\n", r.Sign.Name, r.Sign.OuterInner))
-		sb.WriteString(fmt.Sprintf("- %s特质：%s\n", r.SignB.Name, r.SignB.OuterInner))
+		sb.WriteString(fmt.Sprintf("- %s(%s)特质：%s\n", r.Name, r.Sign.Name, r.Sign.OuterInner))
+		sb.WriteString(fmt.Sprintf("- %s(%s)特质：%s\n", r.NameB, r.SignB.Name, r.SignB.OuterInner))
 		return sb.String()
 	}
 

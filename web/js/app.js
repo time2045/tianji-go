@@ -944,28 +944,61 @@
     fillSelect('c-match-a', 'leo');
     fillSelect('c-match-b', 'aquarius');
 
-    // 初始化融合八字用的年月日
-    const ySel = $('c-year'), mSel = $('c-month'), dSel = $('c-day');
-    if (ySel && mSel && dSel) {
+    // 初始化个人融合八字及双人星座配对的公历年月日
+    const fillYMD = (prefix, defY, defM, defD) => {
+      const ySel = $(`${prefix}-year`), mSel = $(`${prefix}-month`), dSel = $(`${prefix}-day`);
+      if (!ySel || !mSel || !dSel) return;
       for (let y = 2026; y >= 1950; y--) {
         const o = document.createElement('option');
         o.value = y; o.textContent = `${y}年`;
-        if (y === 1998) o.selected = true;
+        if (y === defY) o.selected = true;
         ySel.appendChild(o);
       }
       for (let m = 1; m <= 12; m++) {
         const o = document.createElement('option');
         o.value = m; o.textContent = `${m}月`;
-        if (m === 8) o.selected = true;
+        if (m === defM) o.selected = true;
         mSel.appendChild(o);
       }
       for (let d = 1; d <= 31; d++) {
         const o = document.createElement('option');
         o.value = d; o.textContent = `${d}日`;
-        if (d === 16) o.selected = true;
+        if (d === defD) o.selected = true;
         dSel.appendChild(o);
       }
-    }
+    };
+    fillYMD('c', 1998, 8, 16);
+    fillYMD('cm-a', 1998, 8, 16);
+    fillYMD('cm-b', 1999, 2, 10);
+
+    // 根据公历月日自动同步配对星座下拉框
+    const calcSignCode = (m, d) => {
+      const md = m * 100 + d;
+      if (md >= 321 && md <= 419) return 'aries';
+      if (md >= 420 && md <= 520) return 'taurus';
+      if (md >= 521 && md <= 621) return 'gemini';
+      if (md >= 622 && md <= 722) return 'cancer';
+      if (md >= 723 && md <= 822) return 'leo';
+      if (md >= 823 && md <= 922) return 'virgo';
+      if (md >= 923 && md <= 1023) return 'libra';
+      if (md >= 1024 && md <= 1122) return 'scorpio';
+      if (md >= 1123 && md <= 1221) return 'sagittarius';
+      if (md >= 1222 || md <= 119) return 'capricorn';
+      if (md >= 120 && md <= 218) return 'aquarius';
+      return 'pisces';
+    };
+    const bindSignSync = (prefix, signSelectId) => {
+      const syncSign = () => {
+        const m = parseInt($(`${prefix}-month`).value, 10) || 1;
+        const d = parseInt($(`${prefix}-day`).value, 10) || 1;
+        $(signSelectId).value = calcSignCode(m, d);
+        syncCustomSelects();
+      };
+      $(`${prefix}-month`).addEventListener('change', syncSign);
+      $(`${prefix}-day`).addEventListener('change', syncSign);
+    };
+    bindSignSync('cm-a', 'c-match-a');
+    bindSignSync('cm-b', 'c-match-b');
   }
 
   function renderConstellationCardUI(res) {
@@ -973,8 +1006,8 @@
     $('constellation-card').classList.remove('hidden');
 
     if (res.mode === 'match' && res.sign_b) {
-      $('con-title').textContent = `${res.sign.symbol} ${res.sign.name} × ${res.sign_b.name} ${res.sign_b.symbol}`;
-      $('con-meta').textContent = `关系定位：${res.relation} · ${res.sign.element} × ${res.sign_b.element}`;
+      $('con-title').textContent = `${res.name}（${res.sign.symbol}${res.sign.name}） × ${res.name_b}（${res.sign_b.symbol}${res.sign_b.name}）`;
+      $('con-meta').textContent = `关系定位：${res.relation} · ${res.gender} × ${res.gender_b} · ${res.sign.element} × ${res.sign_b.element}`;
       $('con-body').innerHTML = `
         <div class="hepan-score-hero">
           <div>
@@ -1030,19 +1063,25 @@
     if (state.streaming) return;
     const mode = getGroupValue('c-mode') || 'personal';
     const withBazi = mode === 'personal' && $('c-with-bazi').checked;
+    const isMatch = mode === 'match';
     const payload = {
       mode,
-      name: $('c-name').value.trim(),
-      gender: getGroupValue('c-gender') || 'female',
-      sign: mode === 'match' ? $('c-match-a').value : state.selectedSign,
-      sign_b: mode === 'match' ? $('c-match-b').value : '',
+      name: isMatch ? $('cm-a-name').value.trim() : $('c-name').value.trim(),
+      gender: isMatch ? (getGroupValue('cm-a-gender') || 'female') : (getGroupValue('c-gender') || 'female'),
+      sign: isMatch ? $('c-match-a').value : state.selectedSign,
+      name_b: isMatch ? $('cm-b-name').value.trim() : '',
+      gender_b: isMatch ? (getGroupValue('cm-b-gender') || 'male') : '',
+      sign_b: isMatch ? $('c-match-b').value : '',
       relation: getPillValue('c-rel-group'),
       focus: getPillValue('c-focus-group'),
       with_bazi: withBazi,
       calendar_type: 'solar',
-      year: withBazi ? parseInt($('c-year').value, 10) : 0,
-      month: withBazi ? parseInt($('c-month').value, 10) : 0,
-      day: withBazi ? parseInt($('c-day').value, 10) : 0,
+      year: isMatch ? parseInt($('cm-a-year').value, 10) : (withBazi ? parseInt($('c-year').value, 10) : 0),
+      month: isMatch ? parseInt($('cm-a-month').value, 10) : (withBazi ? parseInt($('c-month').value, 10) : 0),
+      day: isMatch ? parseInt($('cm-a-day').value, 10) : (withBazi ? parseInt($('c-day').value, 10) : 0),
+      year_b: isMatch ? parseInt($('cm-b-year').value, 10) : 0,
+      month_b: isMatch ? parseInt($('cm-b-month').value, 10) : 0,
+      day_b: isMatch ? parseInt($('cm-b-day').value, 10) : 0,
     };
 
     prepareReadingUI('btn-constellation-submit');
@@ -1338,6 +1377,25 @@
         birth_lunar: `${a.lunar_date} | ${b.lunar_date}`,
         zodiac: `${a.zodiac} × ${b.zodiac}`,
       };
+    } else if (state.currentConstellation) {
+      const r = state.currentConstellation;
+      if (r.mode === 'match' && r.sign_b) {
+        chatProfile = {
+          user_name: `${r.name} × ${r.name_b}`,
+          user_gender: `${r.gender} × ${r.gender_b}`,
+          birth_solar: [r.birth_solar, r.birth_solar_b].filter(Boolean).join(' | '),
+          birth_lunar: [r.birth_lunar, r.birth_lunar_b].filter(Boolean).join(' | '),
+          zodiac: [r.zodiac, r.zodiac_b].filter(Boolean).join(' × '),
+        };
+      } else {
+        chatProfile = {
+          user_name: r.name,
+          user_gender: r.gender,
+          birth_solar: r.birth_solar || `${r.sign.name} (${r.sign.date_range})`,
+          birth_lunar: r.birth_lunar || '',
+          zodiac: r.zodiac || '',
+        };
+      }
     }
 
     try {
@@ -2017,6 +2075,8 @@
   bindDayAutoAdjust('a');
   bindDayAutoAdjust('b');
   bindDayAutoAdjust('c');
+  bindDayAutoAdjust('cm-a');
+  bindDayAutoAdjust('cm-b');
   initBackToTop();
   enableWheelHorizontalScroll($('history-list'));
   enableWheelHorizontalScroll($('dayun-track'));
