@@ -37,6 +37,9 @@ type Server struct {
 	authMu   sync.RWMutex
 	sessions map[string]time.Time // token -> expireAt
 	attempts map[string]*loginAttempt
+
+	geoMu    sync.RWMutex
+	geoCache map[string]string
 }
 
 func New(cfg *config.Config, st *store.Store, staticFS fs.FS) *Server {
@@ -47,6 +50,7 @@ func New(cfg *config.Config, st *store.Store, staticFS fs.FS) *Server {
 		staticFS:  staticFS,
 		sessions:  make(map[string]time.Time),
 		attempts:  make(map[string]*loginAttempt),
+		geoCache:  make(map[string]string),
 	}
 }
 
@@ -62,6 +66,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("/api/divination/cast", s.handleDivinationCast)
 	mux.HandleFunc("/api/lot/draw", s.handleLotDraw)
 	mux.HandleFunc("/api/chat", s.handleChat)
+	mux.HandleFunc("/api/track", s.handleTrack)
 
 	// 后台管理页与 API
 	mux.HandleFunc("/admin", s.handleAdminPage)
@@ -80,7 +85,7 @@ func withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Visitor-Id, X-Source, X-Screen, X-Timezone")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -155,12 +160,72 @@ func profileFromChart(c *bazi.ChartResult) userProfileMeta {
 	}
 }
 
+func (s *Server) resolveIPLocationAsync(recID int64, ip string) {
+	if s.store == nil || recID <= 0 || ip == "" {
+		return
+	}
+	parsed := net.ParseIP(ip)
+	if parsed != nil && (parsed.IsLoopback() || parsed.IsPrivate() || parsed.IsLinkLocalUnicast()) {
+		_ = s.store.UpdateIPLocation(recID, "本地 / 局域网")
+		return
+	}
+
+	s.geoMu.RLock()
+	cached, ok := s.geoCache[ip]
+	s.geoMu.RUnlock()
+	if ok {
+		_ = s.store.UpdateIPLocation(recID, cached)
+		return
+	}
+
+	go func() {
+		client := &http.Client{Timeout: 3 * time.Second}
+		resp, err := client.Get("http://ip-api.com/json/" + ip + "?lang=zh-CN&fields=status,country,regionName,city")
+		if err != nil {
+			return
+		}
+		defer resp.Body.Close()
+		var geo struct {
+			Status     string `json:"status"`
+			Country    string `json:"country"`
+			RegionName string `json:"regionName"`
+			City       string `json:"city"`
+		}
+		if json.NewDecoder(resp.Body).Decode(&geo) != nil || geo.Status != "success" {
+			return
+		}
+		parts := make([]string, 0, 3)
+		for _, p := range []string{geo.Country, geo.RegionName, geo.City} {
+			p = strings.TrimSpace(p)
+			if p != "" && (len(parts) == 0 || parts[len(parts)-1] != p) {
+				parts = append(parts, p)
+			}
+		}
+		loc := strings.Join(parts, " · ")
+		if loc == "" {
+			return
+		}
+		s.geoMu.Lock()
+		s.geoCache[ip] = loc
+		s.geoMu.Unlock()
+		_ = s.store.UpdateIPLocation(recID, loc)
+	}()
+}
+
 func (s *Server) logUserInput(r *http.Request, recType, typeLabel string, profile userProfileMeta, summary string, inputObj any, resultSummary string) int64 {
 	if s.store == nil {
 		return 0
 	}
 	rawJSON, _ := json.Marshal(inputObj)
 	ua := r.UserAgent()
+	ip := clientIP(r)
+	initLoc := ""
+	if parsed := net.ParseIP(ip); parsed != nil && (parsed.IsLoopback() || parsed.IsPrivate()) {
+		initLoc = "本地 / 局域网"
+	} else if cfCountry := strings.TrimSpace(r.Header.Get("CF-IPCountry")); cfCountry != "" {
+		initLoc = cfCountry
+	}
+
 	id, _ := s.store.InsertRecord(store.Record{
 		RecordType:    recType,
 		TypeLabel:     typeLabel,
@@ -173,12 +238,21 @@ func (s *Server) logUserInput(r *http.Request, recType, typeLabel string, profil
 		Summary:       summary,
 		InputJSON:     string(rawJSON),
 		ResultSummary: resultSummary,
-		IP:            clientIP(r),
+		AIModel:       s.llmClient.Model(),
+		IP:            ip,
+		IPLocation:    initLoc,
+		Source:        strings.TrimSpace(r.Header.Get("X-Source")),
+		VisitorID:     strings.TrimSpace(r.Header.Get("X-Visitor-Id")),
+		ScreenInfo:    strings.TrimSpace(r.Header.Get("X-Screen")),
+		ClientTZ:      strings.TrimSpace(r.Header.Get("X-Timezone")),
 		Browser:       store.ParseBrowser(ua),
 		UserAgent:     ua,
 		Referer:       r.Referer(),
 		AcceptLang:    r.Header.Get("Accept-Language"),
 	})
+	if initLoc == "" || len(initLoc) <= 2 {
+		s.resolveIPLocationAsync(id, ip)
+	}
 	return id
 }
 
@@ -493,6 +567,38 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	s.streamSSE(w, r, recID, "", nil, msgs)
 }
 
+func (s *Server) handleTrack(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req struct {
+		Event   string          `json:"event"`   // pageview | export | copy
+		Detail  string          `json:"detail"`  // 如导出文件名/模块名
+		Profile userProfileMeta `json:"profile"` // 可选关联用户档案
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "参数错误")
+		return
+	}
+	labelMap := map[string]string{
+		"pageview": "页面访问",
+		"export":   "导出长图",
+		"copy":     "复制文本",
+	}
+	label, ok := labelMap[req.Event]
+	if !ok {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+		return
+	}
+	summary := strings.TrimSpace(req.Detail)
+	if summary == "" {
+		summary = label
+	}
+	s.logUserInput(r, req.Event, label, req.Profile, summary, req, "")
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
 // --- 后台管理页面与 API ---
 
 func (s *Server) handleFavicon(w http.ResponseWriter, r *http.Request) {
@@ -629,20 +735,36 @@ func (s *Server) handleAdminRecords(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	recType := r.URL.Query().Get("type")
+	aiStatus := r.URL.Query().Get("ai_status")
 	keyword := r.URL.Query().Get("keyword")
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	pageSize, _ := strconv.Atoi(r.URL.Query().Get("page_size"))
+	if page < 1 {
+		page = 1
+	}
+	if pageSize <= 0 || pageSize > 200 {
+		pageSize = 20
+	}
+	offset := (page - 1) * pageSize
 
-	records, total, err := s.store.QueryRecords(recType, keyword, limit, offset)
+	records, total, err := s.store.QueryRecords(store.QueryFilter{
+		RecordType: recType,
+		AIStatus:   aiStatus,
+		Keyword:    keyword,
+		Limit:      pageSize,
+		Offset:     offset,
+	})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	stats, _ := s.store.GetStats()
 	writeJSON(w, http.StatusOK, map[string]any{
-		"stats":   stats,
-		"records": records,
-		"total":   total,
+		"stats":     stats,
+		"records":   records,
+		"total":     total,
+		"page":      page,
+		"page_size": pageSize,
 	})
 }
 
@@ -691,6 +813,9 @@ func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, 
 	}
 
 	if !s.llmClient.IsConfigured() {
+		if recID > 0 {
+			_ = s.store.UpdateAIMetrics(recID, "", s.llmClient.Model(), "未配置", 0, 0)
+		}
 		sendEvent("error", map[string]any{
 			"code":    "LLM_NOT_CONFIGURED",
 			"message": llm.ErrNotConfigured.Error(),
@@ -699,6 +824,7 @@ func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, 
 		return
 	}
 
+	startedAt := time.Now()
 	sendEvent("status", map[string]any{
 		"stage":   "connecting",
 		"message": "正在连接观星大模型，请稍候...",
@@ -742,10 +868,13 @@ func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, 
 			return nil
 		},
 	})
-	if recID > 0 && fullReply.Len() > 0 {
-		_ = s.store.UpdateAIReply(recID, fullReply.String())
-	}
+	durationMs := time.Since(startedAt).Milliseconds()
+	replyStr := fullReply.String()
+	replyChars := len([]rune(replyStr))
 	if err != nil {
+		if recID > 0 {
+			_ = s.store.UpdateAIMetrics(recID, replyStr, s.llmClient.Model(), "失败", durationMs, replyChars)
+		}
 		code := "LLM_ERROR"
 		if errors.Is(err, llm.ErrNotConfigured) {
 			code = "LLM_NOT_CONFIGURED"
@@ -758,5 +887,8 @@ func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, 
 		return
 	}
 
+	if recID > 0 {
+		_ = s.store.UpdateAIMetrics(recID, replyStr, s.llmClient.Model(), "成功", durationMs, replyChars)
+	}
 	sendEvent("done", map[string]any{"ok": true})
 }

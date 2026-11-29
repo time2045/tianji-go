@@ -15,7 +15,7 @@ import (
 
 var cstLoc = time.FixedZone("CST", 8*3600)
 
-// Record 单条用户测算/追问完整记录
+// Record 单条用户测算/追问/行为完整记录
 type Record struct {
 	ID            int64  `json:"id"`
 	CreatedAt     string `json:"created_at"`
@@ -31,19 +31,39 @@ type Record struct {
 	InputJSON     string `json:"input_json"`
 	ResultSummary string `json:"result_summary"`
 	AIReply       string `json:"ai_reply"`
+	AIModel       string `json:"ai_model"`
+	AIStatus      string `json:"ai_status"`
+	AIDurationMs  int64  `json:"ai_duration_ms"`
+	AIChars       int    `json:"ai_chars"`
 	IP            string `json:"ip"`
+	IPLocation    string `json:"ip_location"`
+	Source        string `json:"source"`
+	VisitorID     string `json:"visitor_id"`
+	ScreenInfo    string `json:"screen_info"`
+	ClientTZ      string `json:"client_tz"`
 	Browser       string `json:"browser"`
 	UserAgent     string `json:"user_agent"`
 	Referer       string `json:"referer"`
 	AcceptLang    string `json:"accept_lang"`
 }
 
-// Stats 后台总览统计
+// QueryFilter 后台多维筛选与分页条件
+type QueryFilter struct {
+	RecordType string
+	AIStatus   string
+	Keyword    string
+	Limit      int
+	Offset     int
+}
+
+// Stats 后台总览运营统计
 type Stats struct {
-	TotalCount int            `json:"total_count"`
-	TodayCount int            `json:"today_count"`
-	UniqueIPs  int            `json:"unique_ips"`
-	ByType     map[string]int `json:"by_type"`
+	TotalCount     int            `json:"total_count"`      // 测算/追问总次数（不含 pageview/export）
+	TodayCount     int            `json:"today_count"`      // 今日测算/追问次数
+	UniqueVisitors int            `json:"unique_visitors"`  // 独立访客数（优先按 visitor_id，兜底 IP）
+	TodayPV        int            `json:"today_pv"`         // 今日页面访问量
+	TotalExports   int            `json:"total_exports"`    // 累计导出长图/复制次数
+	ByType         map[string]int `json:"by_type"`
 }
 
 // Store 双模存储管理器（配置 DATABASE_URL 使用 PostgreSQL，否则使用本地 SQLite）
@@ -60,6 +80,27 @@ func Open(databaseURL, sqlitePath string) (*Store, error) {
 		return openPostgres(dsn)
 	}
 	return openSQLite(sqlitePath)
+}
+
+var extraColumns = []struct {
+	name string
+	def  string
+}{
+	{"user_name", "TEXT NOT NULL DEFAULT ''"},
+	{"user_gender", "TEXT NOT NULL DEFAULT ''"},
+	{"user_age", "TEXT NOT NULL DEFAULT ''"},
+	{"birth_solar", "TEXT NOT NULL DEFAULT ''"},
+	{"birth_lunar", "TEXT NOT NULL DEFAULT ''"},
+	{"zodiac", "TEXT NOT NULL DEFAULT ''"},
+	{"ai_model", "TEXT NOT NULL DEFAULT ''"},
+	{"ai_status", "TEXT NOT NULL DEFAULT ''"},
+	{"ai_duration_ms", "BIGINT NOT NULL DEFAULT 0"},
+	{"ai_chars", "INTEGER NOT NULL DEFAULT 0"},
+	{"ip_location", "TEXT NOT NULL DEFAULT ''"},
+	{"source", "TEXT NOT NULL DEFAULT ''"},
+	{"visitor_id", "TEXT NOT NULL DEFAULT ''"},
+	{"screen_info", "TEXT NOT NULL DEFAULT ''"},
+	{"client_tz", "TEXT NOT NULL DEFAULT ''"},
 }
 
 func openPostgres(dsn string) (*Store, error) {
@@ -83,12 +124,6 @@ func openPostgres(dsn string) (*Store, error) {
 		created_at TEXT NOT NULL,
 		record_type TEXT NOT NULL,
 		type_label TEXT NOT NULL,
-		user_name TEXT NOT NULL DEFAULT '',
-		user_gender TEXT NOT NULL DEFAULT '',
-		user_age TEXT NOT NULL DEFAULT '',
-		birth_solar TEXT NOT NULL DEFAULT '',
-		birth_lunar TEXT NOT NULL DEFAULT '',
-		zodiac TEXT NOT NULL DEFAULT '',
 		summary TEXT NOT NULL,
 		input_json TEXT NOT NULL,
 		result_summary TEXT NOT NULL DEFAULT '',
@@ -99,12 +134,6 @@ func openPostgres(dsn string) (*Store, error) {
 		referer TEXT NOT NULL DEFAULT '',
 		accept_lang TEXT NOT NULL DEFAULT ''
 	);
-	ALTER TABLE records ADD COLUMN IF NOT EXISTS user_name TEXT NOT NULL DEFAULT '';
-	ALTER TABLE records ADD COLUMN IF NOT EXISTS user_gender TEXT NOT NULL DEFAULT '';
-	ALTER TABLE records ADD COLUMN IF NOT EXISTS user_age TEXT NOT NULL DEFAULT '';
-	ALTER TABLE records ADD COLUMN IF NOT EXISTS birth_solar TEXT NOT NULL DEFAULT '';
-	ALTER TABLE records ADD COLUMN IF NOT EXISTS birth_lunar TEXT NOT NULL DEFAULT '';
-	ALTER TABLE records ADD COLUMN IF NOT EXISTS zodiac TEXT NOT NULL DEFAULT '';
 	CREATE INDEX IF NOT EXISTS idx_records_created_at ON records(created_at DESC);
 	CREATE INDEX IF NOT EXISTS idx_records_type ON records(record_type);
 	CREATE INDEX IF NOT EXISTS idx_records_ip ON records(ip);
@@ -113,6 +142,10 @@ func openPostgres(dsn string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("初始化 PostgreSQL 数据表失败: %w", err)
 	}
+	for _, col := range extraColumns {
+		_, _ = db.Exec(fmt.Sprintf(`ALTER TABLE records ADD COLUMN IF NOT EXISTS %s %s`, col.name, col.def))
+	}
+	_, _ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_records_visitor ON records(visitor_id)`)
 	return &Store{db: db, isPostgres: true, label: "PostgreSQL (云端持久化)"}, nil
 }
 
@@ -137,12 +170,6 @@ func openSQLite(dbPath string) (*Store, error) {
 		created_at TEXT NOT NULL,
 		record_type TEXT NOT NULL,
 		type_label TEXT NOT NULL,
-		user_name TEXT NOT NULL DEFAULT '',
-		user_gender TEXT NOT NULL DEFAULT '',
-		user_age TEXT NOT NULL DEFAULT '',
-		birth_solar TEXT NOT NULL DEFAULT '',
-		birth_lunar TEXT NOT NULL DEFAULT '',
-		zodiac TEXT NOT NULL DEFAULT '',
 		summary TEXT NOT NULL,
 		input_json TEXT NOT NULL,
 		result_summary TEXT NOT NULL DEFAULT '',
@@ -161,10 +188,10 @@ func openSQLite(dbPath string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("初始化 SQLite 数据表失败: %w", err)
 	}
-	// 兼容旧版 SQLite 表平滑加字段（已存在则自动忽略）
-	for _, col := range []string{"user_name", "user_gender", "user_age", "birth_solar", "birth_lunar", "zodiac"} {
-		_, _ = db.Exec(fmt.Sprintf(`ALTER TABLE records ADD COLUMN %s TEXT NOT NULL DEFAULT ''`, col))
+	for _, col := range extraColumns {
+		_, _ = db.Exec(fmt.Sprintf(`ALTER TABLE records ADD COLUMN %s %s`, col.name, col.def))
 	}
+	_, _ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_records_visitor ON records(visitor_id)`)
 	return &Store{db: db, isPostgres: false, label: "SQLite (" + dbPath + ")"}, nil
 }
 
@@ -208,37 +235,53 @@ func (s *Store) InsertRecord(r Record) (int64, error) {
 		r.CreatedAt = time.Now().In(cstLoc).Format("2006-01-02 15:04:05")
 	}
 	baseSQL := `
-		INSERT INTO records (created_at, record_type, type_label, user_name, user_gender, user_age, birth_solar, birth_lunar, zodiac, summary, input_json, result_summary, ai_reply, ip, browser, user_agent, referer, accept_lang)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		INSERT INTO records (
+			created_at, record_type, type_label,
+			user_name, user_gender, user_age, birth_solar, birth_lunar, zodiac,
+			summary, input_json, result_summary, ai_reply,
+			ai_model, ai_status, ai_duration_ms, ai_chars,
+			ip, ip_location, source, visitor_id, screen_info, client_tz,
+			browser, user_agent, referer, accept_lang
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
-	if s.isPostgres {
-		var id int64
-		err := s.db.QueryRow(s.rebind(baseSQL+" RETURNING id"),
-			r.CreatedAt, r.RecordType, r.TypeLabel,
-			r.UserName, r.UserGender, r.UserAge, r.BirthSolar, r.BirthLunar, r.Zodiac,
-			r.Summary, r.InputJSON, r.ResultSummary, r.AIReply,
-			r.IP, r.Browser, r.UserAgent, r.Referer, r.AcceptLang,
-		).Scan(&id)
-		return id, err
-	}
-
-	res, err := s.db.Exec(baseSQL,
+	args := []any{
 		r.CreatedAt, r.RecordType, r.TypeLabel,
 		r.UserName, r.UserGender, r.UserAge, r.BirthSolar, r.BirthLunar, r.Zodiac,
 		r.Summary, r.InputJSON, r.ResultSummary, r.AIReply,
-		r.IP, r.Browser, r.UserAgent, r.Referer, r.AcceptLang,
-	)
+		r.AIModel, r.AIStatus, r.AIDurationMs, r.AIChars,
+		r.IP, r.IPLocation, r.Source, r.VisitorID, r.ScreenInfo, r.ClientTZ,
+		r.Browser, r.UserAgent, r.Referer, r.AcceptLang,
+	}
+
+	if s.isPostgres {
+		var id int64
+		err := s.db.QueryRow(s.rebind(baseSQL+" RETURNING id"), args...).Scan(&id)
+		return id, err
+	}
+
+	res, err := s.db.Exec(baseSQL, args...)
 	if err != nil {
 		return 0, err
 	}
 	return res.LastInsertId()
 }
 
-func (s *Store) UpdateAIReply(id int64, reply string) error {
+func (s *Store) UpdateAIMetrics(id int64, reply, model, status string, durationMs int64, chars int) error {
 	if s == nil || s.db == nil || id <= 0 {
 		return nil
 	}
-	_, err := s.db.Exec(s.rebind(`UPDATE records SET ai_reply = ? WHERE id = ?`), reply, id)
+	_, err := s.db.Exec(
+		s.rebind(`UPDATE records SET ai_reply = ?, ai_model = ?, ai_status = ?, ai_duration_ms = ?, ai_chars = ? WHERE id = ?`),
+		reply, model, status, durationMs, chars, id,
+	)
+	return err
+}
+
+func (s *Store) UpdateIPLocation(id int64, loc string) error {
+	if s == nil || s.db == nil || id <= 0 || strings.TrimSpace(loc) == "" {
+		return nil
+	}
+	_, err := s.db.Exec(s.rebind(`UPDATE records SET ip_location = ? WHERE id = ?`), loc, id)
 	return err
 }
 
@@ -256,11 +299,13 @@ func (s *Store) GetStats() (*Stats, error) {
 		return st, nil
 	}
 	todayPrefix := time.Now().In(cstLoc).Format("2006-01-02") + "%"
-	_ = s.db.QueryRow(`SELECT COUNT(*) FROM records`).Scan(&st.TotalCount)
-	_ = s.db.QueryRow(s.rebind(`SELECT COUNT(*) FROM records WHERE created_at LIKE ?`), todayPrefix).Scan(&st.TodayCount)
-	_ = s.db.QueryRow(`SELECT COUNT(DISTINCT ip) FROM records WHERE ip != ''`).Scan(&st.UniqueIPs)
+	_ = s.db.QueryRow(`SELECT COUNT(*) FROM records WHERE record_type NOT IN ('pageview','export','copy')`).Scan(&st.TotalCount)
+	_ = s.db.QueryRow(s.rebind(`SELECT COUNT(*) FROM records WHERE record_type NOT IN ('pageview','export','copy') AND created_at LIKE ?`), todayPrefix).Scan(&st.TodayCount)
+	_ = s.db.QueryRow(`SELECT COUNT(DISTINCT CASE WHEN visitor_id != '' THEN visitor_id ELSE ip END) FROM records WHERE visitor_id != '' OR ip != ''`).Scan(&st.UniqueVisitors)
+	_ = s.db.QueryRow(s.rebind(`SELECT COUNT(*) FROM records WHERE record_type = 'pageview' AND created_at LIKE ?`), todayPrefix).Scan(&st.TodayPV)
+	_ = s.db.QueryRow(`SELECT COUNT(*) FROM records WHERE record_type IN ('export','copy')`).Scan(&st.TotalExports)
 
-	rows, err := s.db.Query(`SELECT type_label, COUNT(*) FROM records GROUP BY type_label`)
+	rows, err := s.db.Query(`SELECT type_label, COUNT(*) FROM records WHERE record_type NOT IN ('pageview','export','copy') GROUP BY type_label`)
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
@@ -274,27 +319,49 @@ func (s *Store) GetStats() (*Stats, error) {
 	return st, nil
 }
 
-func (s *Store) QueryRecords(recordType, keyword string, limit, offset int) ([]Record, int, error) {
+func (s *Store) QueryRecords(f QueryFilter) ([]Record, int, error) {
 	if s == nil || s.db == nil {
 		return nil, 0, nil
 	}
+	limit := f.Limit
 	if limit <= 0 || limit > 200 {
-		limit = 50
+		limit = 20
 	}
+	offset := f.Offset
 	if offset < 0 {
 		offset = 0
 	}
 
 	var conds []string
 	var args []any
-	if strings.TrimSpace(recordType) != "" && recordType != "all" {
+
+	rt := strings.TrimSpace(f.RecordType)
+	switch rt {
+	case "", "all":
+		// 全部
+	case "readings_only":
+		conds = append(conds, "record_type NOT IN ('pageview','export','copy')")
+	default:
 		conds = append(conds, "record_type = ?")
-		args = append(args, strings.TrimSpace(recordType))
+		args = append(args, rt)
 	}
-	if kw := strings.TrimSpace(keyword); kw != "" {
+
+	if st := strings.TrimSpace(f.AIStatus); st != "" && st != "all" {
+		conds = append(conds, "ai_status = ?")
+		args = append(args, st)
+	}
+
+	if kw := strings.TrimSpace(f.Keyword); kw != "" {
 		like := "%" + kw + "%"
-		conds = append(conds, "(user_name LIKE ? OR user_gender LIKE ? OR user_age LIKE ? OR birth_solar LIKE ? OR birth_lunar LIKE ? OR zodiac LIKE ? OR summary LIKE ? OR input_json LIKE ? OR ip LIKE ? OR browser LIKE ?)")
-		args = append(args, like, like, like, like, like, like, like, like, like, like)
+		conds = append(conds, `(
+			user_name LIKE ? OR user_gender LIKE ? OR user_age LIKE ? OR
+			birth_solar LIKE ? OR birth_lunar LIKE ? OR zodiac LIKE ? OR
+			summary LIKE ? OR input_json LIKE ? OR ip LIKE ? OR
+			ip_location LIKE ? OR source LIKE ? OR visitor_id LIKE ? OR browser LIKE ?
+		)`)
+		for i := 0; i < 13; i++ {
+			args = append(args, like)
+		}
 	}
 
 	where := ""
@@ -305,7 +372,13 @@ func (s *Store) QueryRecords(recordType, keyword string, limit, offset int) ([]R
 	var total int
 	_ = s.db.QueryRow(s.rebind("SELECT COUNT(*) FROM records"+where), args...).Scan(&total)
 
-	query := `SELECT id, created_at, record_type, type_label, user_name, user_gender, user_age, birth_solar, birth_lunar, zodiac, summary, input_json, result_summary, ai_reply, ip, browser, user_agent, referer, accept_lang
+	query := `SELECT
+		id, created_at, record_type, type_label,
+		user_name, user_gender, user_age, birth_solar, birth_lunar, zodiac,
+		summary, input_json, result_summary, ai_reply,
+		ai_model, ai_status, ai_duration_ms, ai_chars,
+		ip, ip_location, source, visitor_id, screen_info, client_tz,
+		browser, user_agent, referer, accept_lang
 		FROM records` + where + ` ORDER BY id DESC LIMIT ? OFFSET ?`
 	qArgs := append(append([]any{}, args...), limit, offset)
 
@@ -322,7 +395,9 @@ func (s *Store) QueryRecords(recordType, keyword string, limit, offset int) ([]R
 			&r.ID, &r.CreatedAt, &r.RecordType, &r.TypeLabel,
 			&r.UserName, &r.UserGender, &r.UserAge, &r.BirthSolar, &r.BirthLunar, &r.Zodiac,
 			&r.Summary, &r.InputJSON, &r.ResultSummary, &r.AIReply,
-			&r.IP, &r.Browser, &r.UserAgent, &r.Referer, &r.AcceptLang,
+			&r.AIModel, &r.AIStatus, &r.AIDurationMs, &r.AIChars,
+			&r.IP, &r.IPLocation, &r.Source, &r.VisitorID, &r.ScreenInfo, &r.ClientTZ,
+			&r.Browser, &r.UserAgent, &r.Referer, &r.AcceptLang,
 		); err != nil {
 			continue
 		}

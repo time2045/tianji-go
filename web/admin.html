@@ -7,27 +7,36 @@
   <title>观星阁 · 测算记录后台</title>
   <link rel="stylesheet" href="/css/style.css" />
   <style>
-    .admin-shell { max-width: 1120px; margin: 0 auto; padding: 24px 16px 60px; position: relative; z-index: 1; }
+    .admin-shell { max-width: 1260px; margin: 0 auto; padding: 24px 16px 60px; position: relative; z-index: 1; }
     .admin-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
-    .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
-    .stat-card { background: rgba(18, 20, 29, 0.88); border: 1px solid rgba(212,175,55,0.22); border-radius: 14px; padding: 16px; }
-    .stat-k { font-size: 12px; color: var(--text-sub); margin-bottom: 6px; }
-    .stat-v { font-family: var(--font-serif); font-size: 28px; font-weight: 700; color: var(--gold-bright); }
-    .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
-    .filter-bar select { width: 150px; appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.25L6 7.75L9.5 4.25' stroke='%23d4af37' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; cursor: pointer; }
-    .filter-bar input { flex: 1; min-width: 200px; }
-    .rec-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .rec-table th { background: rgba(212,175,55,0.14); color: var(--gold-bright); padding: 10px; text-align: left; white-space: nowrap; }
-    .rec-table td { padding: 10px; border-bottom: 1px solid rgba(212,175,55,0.1); vertical-align: top; color: var(--text-main); }
+    .stats-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+    .stat-card { background: rgba(18, 20, 29, 0.92); border: 1px solid rgba(212,175,55,0.22); border-radius: 14px; padding: 14px; }
+    .stat-k { font-size: 11.5px; color: var(--text-sub); margin-bottom: 5px; }
+    .stat-v { font-family: var(--font-serif); font-size: 24px; font-weight: 700; color: var(--gold-bright); }
+    .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
+    .filter-bar select { width: 142px; appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.25L6 7.75L9.5 4.25' stroke='%23d4af37' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px; cursor: pointer; }
+    .filter-bar input { flex: 1; min-width: 210px; }
+    .rec-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .rec-table th { background: rgba(212,175,55,0.14); color: var(--gold-bright); padding: 10px 8px; text-align: left; white-space: nowrap; }
+    .rec-table td { padding: 9px 8px; border-bottom: 1px solid rgba(212,175,55,0.1); vertical-align: top; color: var(--text-main); }
     .rec-table tr:hover td { background: rgba(212,175,55,0.04); }
-    .type-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; background: rgba(212,175,55,0.16); color: var(--gold-bright); white-space: nowrap; }
-    .detail-pre { background: rgba(8,9,14,0.9); border: 1px solid rgba(212,175,55,0.2); border-radius: 10px; padding: 12px; font-size: 12.5px; color: #e8dfc8; overflow-x: auto; white-space: pre-wrap; word-break: break-all; max-height: 280px; overflow-y: auto; margin: 8px 0 14px; }
+    .type-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: rgba(212,175,55,0.16); color: var(--gold-bright); white-space: nowrap; }
+    .type-badge.behavior { background: rgba(90,169,248,0.15); color: #7ec0ff; }
+    .status-ok { color: #52d1a0; font-size: 11.5px; }
+    .status-err { color: #f06a5a; font-size: 11.5px; }
+    .visitor-link { color: #9fc5f8; cursor: pointer; text-decoration: underline dotted; font-size: 11px; }
+    .sub-line { color: #8f8776; font-size: 11px; margin-top: 2px; display: block; }
+    .pager { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(212,175,55,0.16); }
+    .pager-btns { display: flex; align-items: center; gap: 6px; }
+    .detail-pre { background: rgba(8,9,14,0.9); border: 1px solid rgba(212,175,55,0.2); border-radius: 10px; padding: 12px; font-size: 12.5px; color: #e8dfc8; overflow-x: auto; white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow-y: auto; margin: 8px 0 14px; }
     .login-box { max-width: 400px; margin: 90px auto; text-align: center; }
     .login-box h2 { font-family: var(--font-serif); color: var(--gold-bright); margin-bottom: 14px; }
-    .login-box p { font-size: 13px; color: var(--text-sub); margin-bottom: 16px; }
+    @media (max-width: 960px) {
+      .stats-grid { grid-template-columns: repeat(3, 1fr); }
+    }
     @media (max-width: 720px) {
       .stats-grid { grid-template-columns: repeat(2, 1fr); }
-      .filter-bar select { width: 100%; }
+      .filter-bar select { width: calc(50% - 4px); }
     }
   </style>
 </head>
@@ -49,8 +58,8 @@
     <div id="admin-main" class="hidden">
       <div class="admin-top">
         <div>
-          <h1 class="section-title" style="font-size:24px;">观星阁 · 用户测算与访问记录后台</h1>
-          <p class="section-meta">实时记录每次排盘、合盘、起卦、抽签、赐名与追问的输入内容、IP 及浏览器信息</p>
+          <h1 class="section-title" style="font-size:24px;">观星阁 · 用户测算与运营分析后台</h1>
+          <p class="section-meta">全量记录测算输入、AI 耗时与状态、IP 归属地、推广渠道、匿名访客轨迹与导出转化</p>
         </div>
         <div style="display:flex;gap:8px;">
           <a href="/" class="btn-outline" style="text-decoration:none;">返回前台</a>
@@ -63,7 +72,8 @@
       <section class="card">
         <div class="filter-bar">
           <select id="filter-type">
-            <option value="all">全部类型</option>
+            <option value="readings_only">仅测算与追问</option>
+            <option value="all">全部记录（含PV/导出）</option>
             <option value="bazi">八字精批</option>
             <option value="hepan">缘分合盘</option>
             <option value="constellation">十二星座</option>
@@ -71,9 +81,24 @@
             <option value="lot">观星灵签</option>
             <option value="naming">五行赐名</option>
             <option value="chat">大师追问</option>
+            <option value="pageview">页面访问(PV)</option>
+            <option value="export">导出长图</option>
+            <option value="copy">复制文本</option>
           </select>
-          <input type="text" id="filter-kw" placeholder="搜索姓名、生日、问题、IP、浏览器..." />
+          <select id="filter-status">
+            <option value="all">全部 AI 状态</option>
+            <option value="成功">AI 成功</option>
+            <option value="失败">AI 失败</option>
+            <option value="未配置">未配置 Key</option>
+          </select>
+          <select id="filter-pagesize" style="width:110px;">
+            <option value="20">20 条/页</option>
+            <option value="50">50 条/页</option>
+            <option value="100">100 条/页</option>
+          </select>
+          <input type="text" id="filter-kw" placeholder="搜索姓名、生日、IP、归属地、渠道、访客ID、问题..." />
           <button type="button" id="btn-search" class="btn-outline">查询 / 刷新</button>
+          <button type="button" id="btn-reset" class="btn-outline">重置</button>
         </div>
 
         <div class="md-table-wrap">
@@ -82,19 +107,29 @@
               <tr>
                 <th>ID</th>
                 <th>时间</th>
-                <th>类型</th>
-                <th>姓名</th>
-                <th>性别 / 年龄 / 生肖</th>
-                <th>生日（公历 / 农历）</th>
-                <th>内容摘要</th>
-                <th>IP / 设备</th>
+                <th>类别</th>
+                <th>姓名 / 性别 / 年龄</th>
+                <th>生日（公/农历）</th>
+                <th>内容摘要 & AI 性能</th>
+                <th>IP / 归属地 / 渠道</th>
+                <th>设备 / 访客ID</th>
                 <th>操作</th>
               </tr>
             </thead>
             <tbody id="rec-tbody"></tbody>
           </table>
         </div>
-        <p id="rec-total" class="muted-note" style="margin-top:10px;"></p>
+
+        <div class="pager">
+          <span id="rec-total" class="muted-note"></span>
+          <div class="pager-btns">
+            <button type="button" id="pg-first" class="btn-mini-export">首页</button>
+            <button type="button" id="pg-prev" class="btn-mini-export">上一页</button>
+            <span id="pg-info" class="muted-note" style="padding:0 6px;">1 / 1</span>
+            <button type="button" id="pg-next" class="btn-mini-export">下一页</button>
+            <button type="button" id="pg-last" class="btn-mini-export">末页</button>
+          </div>
+        </div>
       </section>
     </div>
   </div>
@@ -102,7 +137,7 @@
   <!-- 详情弹窗 -->
   <div id="detail-modal" class="modal hidden">
     <div class="modal-backdrop" id="detail-backdrop"></div>
-    <div class="modal-content" style="max-width:680px;">
+    <div class="modal-content" style="max-width:700px;">
       <div class="modal-head">
         <h3 id="detail-title">记录详情</h3>
         <button type="button" id="btn-close-detail" class="btn-close">✕</button>
@@ -116,6 +151,8 @@
       const KEY = 'gx_admin_token';
       const $ = (id) => document.getElementById(id);
       let currentList = [];
+      let curPage = 1;
+      let totalPages = 1;
 
       function getToken() { return sessionStorage.getItem(KEY) || ''; }
 
@@ -136,27 +173,44 @@
         $('login-err').textContent = err || '';
       }
 
-      async function loadDashboard() {
+      async function loadDashboard(page) {
+        if (page) curPage = page;
         const type = $('filter-type').value;
+        const status = encodeURIComponent($('filter-status').value);
+        const pageSize = parseInt($('filter-pagesize').value, 10) || 20;
         const kw = encodeURIComponent($('filter-kw').value.trim());
         try {
-          const data = await apiFetch(`/api/admin/records?type=${type}&keyword=${kw}&limit=100`);
+          const data = await apiFetch(`/api/admin/records?type=${type}&ai_status=${status}&keyword=${kw}&page=${curPage}&page_size=${pageSize}`);
           $('login-panel').classList.add('hidden');
           $('admin-main').classList.remove('hidden');
           renderStats(data.stats || {});
           currentList = data.records || [];
-          renderTable(currentList, data.total || 0);
+          const total = data.total || 0;
+          totalPages = Math.max(1, Math.ceil(total / pageSize));
+          if (curPage > totalPages) curPage = totalPages;
+          renderTable(currentList, total);
+          updatePager();
         } catch (_) {}
+      }
+
+      function updatePager() {
+        $('pg-info').textContent = `第 ${curPage} / ${totalPages} 页`;
+        $('pg-first').disabled = curPage <= 1;
+        $('pg-prev').disabled = curPage <= 1;
+        $('pg-next').disabled = curPage >= totalPages;
+        $('pg-last').disabled = curPage >= totalPages;
       }
 
       function renderStats(st) {
         const byType = st.by_type || {};
         const topType = Object.entries(byType).sort((a, b) => b[1] - a[1])[0];
         $('stats-grid').innerHTML = `
-          <div class="stat-card"><div class="stat-k">累计测算 / 追问总数</div><div class="stat-v">${st.total_count || 0}</div></div>
-          <div class="stat-card"><div class="stat-k">今日新增次数</div><div class="stat-v">${st.today_count || 0}</div></div>
-          <div class="stat-card"><div class="stat-k">独立访客 IP 数</div><div class="stat-v">${st.unique_ips || 0}</div></div>
-          <div class="stat-card"><div class="stat-k">最热门板块</div><div class="stat-v" style="font-size:20px;">${topType ? `${topType[0]} (${topType[1]})` : '暂无'}</div></div>
+          <div class="stat-card"><div class="stat-k">累计测算 / 追问</div><div class="stat-v">${st.total_count || 0}</div></div>
+          <div class="stat-card"><div class="stat-k">今日新增测算</div><div class="stat-v">${st.today_count || 0}</div></div>
+          <div class="stat-card"><div class="stat-k">独立访客 (UV)</div><div class="stat-v">${st.unique_visitors || 0}</div></div>
+          <div class="stat-card"><div class="stat-k">今日访问 (PV)</div><div class="stat-v">${st.today_pv || 0}</div></div>
+          <div class="stat-card"><div class="stat-k">导出 / 复制转化</div><div class="stat-v">${st.total_exports || 0}</div></div>
+          <div class="stat-card"><div class="stat-k">最热门板块</div><div class="stat-v" style="font-size:17px;line-height:1.4;">${topType ? `${topType[0]} (${topType[1]})` : '暂无'}</div></div>
         `;
       }
 
@@ -165,26 +219,36 @@
       }
 
       function renderTable(list, total) {
-        $('rec-total').textContent = `当前展示 ${list.length} 条，共匹配 ${total} 条记录`;
+        $('rec-total').textContent = `本页 ${list.length} 条 · 共匹配 ${total} 条记录`;
         if (!list.length) {
-          $('rec-tbody').innerHTML = '<tr><td colspan="9" style="text-align:center;color:#706a5f;padding:24px;">暂无测算记录</td></tr>';
+          $('rec-tbody').innerHTML = '<tr><td colspan="9" style="text-align:center;color:#706a5f;padding:24px;">暂无匹配记录</td></tr>';
           return;
         }
         $('rec-tbody').innerHTML = list.map((r, idx) => {
-          const basic = [r.user_gender, r.user_age, r.zodiac ? `属${r.zodiac}` : ''].filter(Boolean).join(' · ') || '—';
+          const isBehavior = r.record_type === 'pageview' || r.record_type === 'export' || r.record_type === 'copy';
+          const basic = [r.user_gender, r.user_age, r.zodiac ? `属${r.zodiac}` : ''].filter(Boolean).join(' · ');
           const birth = r.birth_solar
-            ? `${esc(r.birth_solar)}${r.birth_lunar ? `<br><span style="color:#8f8776;font-size:11.5px;">农历 ${esc(r.birth_lunar)}</span>` : ''}`
+            ? `${esc(r.birth_solar)}${r.birth_lunar ? `<span class="sub-line">农历 ${esc(r.birth_lunar)}</span>` : ''}`
             : '—';
+          const sec = r.ai_duration_ms > 0 ? `${(r.ai_duration_ms / 1000).toFixed(1)}s` : '';
+          const aiMeta = r.ai_status
+            ? `<span class="sub-line"><span class="${r.ai_status === '成功' ? 'status-ok' : 'status-err'}">${esc(r.ai_status)}</span>${sec ? ` · ${sec}` : ''}${r.ai_chars ? ` · ${r.ai_chars}字` : ''}</span>`
+            : '';
+          const locLine = r.ip_location ? `<span class="sub-line">${esc(r.ip_location)}</span>` : '';
+          const srcLine = r.source ? `<span class="sub-line" style="color:#d4af37;">渠道: ${esc(r.source)}</span>` : '';
+          const vidHtml = r.visitor_id
+            ? `<span class="visitor-link" data-vid="${esc(r.visitor_id)}" title="点击查看该访客全部记录">${esc(r.visitor_id.slice(0, 14))}</span>`
+            : '';
           return `
           <tr>
             <td>#${r.id}</td>
             <td style="white-space:nowrap;">${esc(r.created_at)}</td>
-            <td><span class="type-badge">${esc(r.type_label)}</span></td>
-            <td style="white-space:nowrap;color:#f5e1a4;font-weight:600;">${esc(r.user_name || '—')}</td>
-            <td style="white-space:nowrap;">${esc(basic)}</td>
-            <td style="min-width:165px;">${birth}</td>
-            <td style="max-width:220px;">${esc(r.summary)}</td>
-            <td style="white-space:nowrap;">${esc(r.ip)}<br><span style="color:#8f8776;font-size:11.5px;">${esc(r.browser)}</span></td>
+            <td><span class="type-badge ${isBehavior ? 'behavior' : ''}">${esc(r.type_label)}</span></td>
+            <td style="white-space:nowrap;"><strong style="color:#f5e1a4;">${esc(r.user_name || '—')}</strong>${basic ? `<span class="sub-line">${esc(basic)}</span>` : ''}</td>
+            <td style="min-width:150px;">${birth}</td>
+            <td style="max-width:220px;">${esc(r.summary)}${aiMeta}</td>
+            <td style="white-space:nowrap;">${esc(r.ip)}${locLine}${srcLine}</td>
+            <td style="white-space:nowrap;">${esc(r.browser)}${r.screen_info ? `<span class="sub-line">${esc(r.screen_info)}</span>` : ''}${vidHtml ? `<span class="sub-line">${vidHtml}</span>` : ''}</td>
             <td style="white-space:nowrap;">
               <button type="button" class="btn-mini-export" data-idx="${idx}" data-act="view">详情</button>
               <button type="button" class="btn-mini-export" data-id="${r.id}" data-act="del" style="margin-left:4px;color:#f06a5a;">删除</button>
@@ -203,6 +267,14 @@
             }
           });
         });
+
+        $('rec-tbody').querySelectorAll('.visitor-link').forEach((el) => {
+          el.addEventListener('click', () => {
+            $('filter-type').value = 'all';
+            $('filter-kw').value = el.dataset.vid;
+            loadDashboard(1);
+          });
+        });
       }
 
       function openDetail(r) {
@@ -210,14 +282,17 @@
         $('detail-title').textContent = `记录 #${r.id} · ${r.type_label}`;
         let prettyInput = r.input_json;
         try { prettyInput = JSON.stringify(JSON.parse(r.input_json), null, 2); } catch (_) {}
+        const sec = r.ai_duration_ms > 0 ? `${(r.ai_duration_ms / 1000).toFixed(2)} 秒` : '—';
         $('detail-body').innerHTML = `
           <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px;background:rgba(212,175,55,0.07);border:1px solid rgba(212,175,55,0.22);border-radius:10px;padding:12px;font-size:13px;">
             <div><span style="color:#a89f8d;">姓名：</span><strong style="color:#f5e1a4;">${esc(r.user_name || '—')}</strong></div>
             <div><span style="color:#a89f8d;">性别 / 年龄：</span>${esc([r.user_gender, r.user_age, r.zodiac ? `属${r.zodiac}` : ''].filter(Boolean).join(' · ') || '—')}</div>
             <div style="grid-column:1/-1;"><span style="color:#a89f8d;">公历生日：</span>${esc(r.birth_solar || '—')}</div>
             <div style="grid-column:1/-1;"><span style="color:#a89f8d;">农历生日：</span>${esc(r.birth_lunar || '—')}</div>
-            <div><span style="color:#a89f8d;">时间：</span>${esc(r.created_at)}</div>
-            <div><span style="color:#a89f8d;">IP / 设备：</span>${esc(r.ip)}（${esc(r.browser)}）</div>
+            <div><span style="color:#a89f8d;">IP / 归属地：</span>${esc(r.ip)}（${esc(r.ip_location || '解析中')}）</div>
+            <div><span style="color:#a89f8d;">渠道 / 访客ID：</span>${esc(r.source || '自然流量')} / ${esc(r.visitor_id || '—')}</div>
+            <div><span style="color:#a89f8d;">设备 / 屏幕：</span>${esc(r.browser)} · ${esc(r.screen_info || '—')}</div>
+            <div><span style="color:#a89f8d;">AI 性能：</span>${esc(r.ai_status || '—')} · ${sec} · ${r.ai_chars || 0}字 (${esc(r.ai_model || '—')})</div>
           </div>
           <div class="metric-k">内容摘要</div>
           <div class="detail-pre">${esc(r.summary)}</div>
@@ -226,9 +301,9 @@
           <div class="metric-k">完整输入 JSON</div>
           <div class="detail-pre">${esc(prettyInput)}</div>
           <div class="metric-k">AI 大师回复（${(r.ai_reply || '').length} 字）</div>
-          <div class="detail-pre">${esc(r.ai_reply || '（尚未完成或未配置大模型）')}</div>
-          <div class="metric-k">客户端信息（User-Agent / Referer / Language）</div>
-          <div class="detail-pre">UA: ${esc(r.user_agent)}\nReferer: ${esc(r.referer || '直接访问')}\nLang: ${esc(r.accept_lang || '—')}</div>
+          <div class="detail-pre">${esc(r.ai_reply || '（无）')}</div>
+          <div class="metric-k">客户端环境（UA / Referer / 时区 / 语言）</div>
+          <div class="detail-pre">UA: ${esc(r.user_agent)}\nReferer: ${esc(r.referer || '直接访问')}\nTimezone: ${esc(r.client_tz || '—')} | Lang: ${esc(r.accept_lang || '—')}</div>
         `;
         $('detail-modal').classList.remove('hidden');
       }
@@ -253,24 +328,41 @@
           }
           sessionStorage.setItem(KEY, data.token);
           $('pwd-input').value = '';
-          loadDashboard();
+          loadDashboard(1);
         } catch (_) {
           $('login-err').textContent = '网络异常，请稍后重试';
         } finally {
           $('btn-login').disabled = false;
         }
       });
+
       $('btn-logout').addEventListener('click', async () => {
         try { await apiFetch('/api/admin/logout', { method: 'POST' }); } catch (_) {}
         sessionStorage.removeItem(KEY);
         showLogin('');
       });
-      $('btn-search').addEventListener('click', loadDashboard);
-      $('filter-type').addEventListener('change', loadDashboard);
+
+      $('btn-search').addEventListener('click', () => loadDashboard(1));
+      $('btn-reset').addEventListener('click', () => {
+        $('filter-type').value = 'readings_only';
+        $('filter-status').value = 'all';
+        $('filter-kw').value = '';
+        loadDashboard(1);
+      });
+      $('filter-type').addEventListener('change', () => loadDashboard(1));
+      $('filter-status').addEventListener('change', () => loadDashboard(1));
+      $('filter-pagesize').addEventListener('change', () => loadDashboard(1));
+      $('filter-kw').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadDashboard(1); });
+
+      $('pg-first').addEventListener('click', () => loadDashboard(1));
+      $('pg-prev').addEventListener('click', () => { if (curPage > 1) loadDashboard(curPage - 1); });
+      $('pg-next').addEventListener('click', () => { if (curPage < totalPages) loadDashboard(curPage + 1); });
+      $('pg-last').addEventListener('click', () => loadDashboard(totalPages));
+
       $('btn-close-detail').addEventListener('click', () => $('detail-modal').classList.add('hidden'));
       $('detail-backdrop').addEventListener('click', () => $('detail-modal').classList.add('hidden'));
 
-      if (getToken()) loadDashboard();
+      if (getToken()) loadDashboard(1);
     })();
   </script>
 </body>

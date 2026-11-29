@@ -1,5 +1,58 @@
 (function () {
   const HISTORY_KEY = 'gx_bazi_history_v1';
+  const VISITOR_KEY = 'gx_visitor_id_v1';
+  const SOURCE_KEY = 'gx_visit_source_v1';
+
+  function getVisitorId() {
+    try {
+      let id = localStorage.getItem(VISITOR_KEY);
+      if (!id) {
+        id = 'v_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+        localStorage.setItem(VISITOR_KEY, id);
+      }
+      return id;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function getVisitSource() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const from = (params.get('from') || params.get('utm_source') || params.get('channel') || '').trim();
+      if (from) {
+        sessionStorage.setItem(SOURCE_KEY, from.slice(0, 32));
+        return from.slice(0, 32);
+      }
+      return sessionStorage.getItem(SOURCE_KEY) || '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function getClientMetaHeaders() {
+    const isMobile = window.innerWidth <= 720;
+    const screenInfo = `${isMobile ? '手机' : '电脑'} · ${window.innerWidth}x${window.innerHeight}`;
+    let tz = '';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) {}
+    return {
+      'X-Visitor-Id': getVisitorId(),
+      'X-Source': getVisitSource(),
+      'X-Screen': screenInfo,
+      'X-Timezone': tz,
+    };
+  }
+
+  function trackEvent(event, detail) {
+    try {
+      fetch('/api/track', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, getClientMetaHeaders()),
+        body: JSON.stringify({ event, detail: detail || '' }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch (_) {}
+  }
 
   const HOURS = [
     { val: -1, label: '我不知道（时辰不详 · 三柱推演）' },
@@ -315,6 +368,7 @@
       btnEl.textContent = ok ? '已复制 ✓' : '复制失败';
       setTimeout(() => { btnEl.textContent = origin; }, 1600);
     }
+    if (ok) trackEvent('copy', `复制文本 (${clean.length}字)`);
   }
 
   function bindControls() {
@@ -429,10 +483,12 @@
     $('btn-refresh-card').addEventListener('click', renderCurrentShareCard);
     $('btn-download-card').addEventListener('click', () => {
       const canvas = $('share-canvas');
+      const filename = buildExportFilename(currentShareType);
       const link = document.createElement('a');
-      link.download = buildExportFilename(currentShareType);
+      link.download = filename;
       link.href = canvas.toDataURL('image/png');
       link.click();
+      trackEvent('export', filename);
     });
   }
 
@@ -562,7 +618,7 @@
   async function fetchSSE(url, payload, handlers) {
     const resp = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: Object.assign({ 'Content-Type': 'application/json' }, getClientMetaHeaders()),
       body: JSON.stringify(payload),
     });
 
@@ -2082,4 +2138,5 @@
   enableWheelHorizontalScroll($('dayun-track'));
   renderHistoryBar();
   bindControls();
+  trackEvent('pageview', document.title);
 })();
