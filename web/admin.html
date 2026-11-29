@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <title>观星阁 · 测算记录后台</title>
   <link rel="stylesheet" href="/css/style.css" />
   <style>
@@ -13,7 +14,7 @@
     .stat-k { font-size: 12px; color: var(--text-sub); margin-bottom: 6px; }
     .stat-v { font-family: var(--font-serif); font-size: 28px; font-weight: 700; color: var(--gold-bright); }
     .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
-    .filter-bar select { width: 150px; }
+    .filter-bar select { width: 150px; appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.25L6 7.75L9.5 4.25' stroke='%23d4af37' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; cursor: pointer; }
     .filter-bar input { flex: 1; min-width: 200px; }
     .rec-table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .rec-table th { background: rgba(212,175,55,0.14); color: var(--gold-bright); padding: 10px; text-align: left; white-space: nowrap; }

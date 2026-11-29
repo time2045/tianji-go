@@ -51,6 +51,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("/admin", s.handleAdminPage)
 	mux.HandleFunc("/api/admin/records", s.handleAdminRecords)
 	mux.HandleFunc("/api/admin/records/", s.handleAdminRecordDelete)
+	mux.HandleFunc("/favicon.ico", s.handleFavicon)
 
 	fileServer := http.FileServer(http.FS(s.staticFS))
 	mux.Handle("/", fileServer)
@@ -346,6 +347,17 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 }
 
 // --- 后台管理页面与 API ---
+
+func (s *Server) handleFavicon(w http.ResponseWriter, r *http.Request) {
+	data, err := fs.ReadFile(s.staticFS, "favicon.svg")
+	if err != nil {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	_, _ = w.Write(data)
+}
 
 func (s *Server) handleAdminPage(w http.ResponseWriter, r *http.Request) {
 	data, err := fs.ReadFile(s.staticFS, "admin.html")

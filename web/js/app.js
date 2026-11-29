@@ -1573,13 +1573,55 @@
 
       rebuildOptions();
       sync();
-      customSelectInstances.push({ wrap, sel, sync });
+      customSelectInstances.push({ wrap, sel, sync, rebuild: rebuildOptions });
     });
 
     document.addEventListener('click', () => closeAllCustomSelects(null));
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeAllCustomSelects(null);
     });
+  }
+
+  // 动态更新年月日天数（防误选公历 2 月 30 日等无效日期）
+  function bindDayAutoAdjust(prefix) {
+    const ySel = $(`${prefix}-year`);
+    const mSel = $(`${prefix}-month`);
+    const dSel = $(`${prefix}-day`);
+    const adjust = () => {
+      const cal = getGroupValue(`${prefix}-cal`);
+      const y = parseInt(ySel.value, 10) || 2000;
+      const m = parseInt(mSel.value, 10) || 1;
+      const maxDay = cal === 'lunar' ? 30 : new Date(y, m, 0).getDate();
+      const curDay = Math.min(parseInt(dSel.value, 10) || 1, maxDay);
+      if (dSel.options.length !== maxDay) {
+        dSel.innerHTML = '';
+        for (let d = 1; d <= maxDay; d++) {
+          const opt = document.createElement('option');
+          opt.value = d;
+          opt.textContent = `${d}日`;
+          if (d === curDay) opt.selected = true;
+          dSel.appendChild(opt);
+        }
+        const inst = customSelectInstances.find((x) => x.sel === dSel);
+        if (inst) { inst.rebuild(); inst.sync(); }
+      }
+    };
+    ySel.addEventListener('change', adjust);
+    mSel.addEventListener('change', adjust);
+    document.querySelectorAll(`.segmented[data-group="${prefix}-cal"] .seg-btn`).forEach((b) => {
+      b.addEventListener('click', () => setTimeout(adjust, 0));
+    });
+    adjust();
+  }
+
+  // 回到顶部悬浮钮
+  function initBackToTop() {
+    const btn = $('btn-back-top');
+    if (!btn) return;
+    window.addEventListener('scroll', () => {
+      btn.classList.toggle('hidden', window.scrollY < 420);
+    }, { passive: true });
+    btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
   }
 
   // 鼠标滚轮支持横向滚动（最近存档 & 大运走势）
@@ -1599,6 +1641,10 @@
   initDateSelectors('a', 1998, 5, 18, 10);
   initDateSelectors('b', 1999, 10, 6, 20);
   enhanceAllSelects();
+  bindDayAutoAdjust('p');
+  bindDayAutoAdjust('a');
+  bindDayAutoAdjust('b');
+  initBackToTop();
   enableWheelHorizontalScroll($('history-list'));
   enableWheelHorizontalScroll($('dayun-track'));
   renderHistoryBar();
