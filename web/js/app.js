@@ -1591,6 +1591,9 @@
       const cal = getGroupValue(`${prefix}-cal`);
       const y = parseInt(ySel.value, 10) || 2000;
       const m = parseInt(mSel.value, 10) || 1;
+      if (prefix === 'p' && $('p-leap-label')) {
+        $('p-leap-label').textContent = `出生在闰 ${m} 月`;
+      }
       const maxDay = cal === 'lunar' ? 30 : new Date(y, m, 0).getDate();
       const curDay = Math.min(parseInt(dSel.value, 10) || 1, maxDay);
       if (dSel.options.length !== maxDay) {

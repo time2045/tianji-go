@@ -142,8 +142,13 @@
             <select id="p-month"></select>
             <select id="p-day"></select>
           </div>
-          <label class="leap-check hidden" id="p-leap-wrap">
-            <input type="checkbox" id="p-leap" /> 当月为农历闰月
+          <label class="leap-switch hidden" id="p-leap-wrap">
+            <input type="checkbox" id="p-leap" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+            <span class="switch-text">
+              <strong id="p-leap-label">出生在闰 8 月</strong>
+              <span class="switch-hint">（普通月份无需开启）</span>
+            </span>
           </label>
         </div>
 
