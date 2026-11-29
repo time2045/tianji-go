@@ -1997,21 +1997,43 @@ select option {
   }
   .mode-tabs {
     width: 100%;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px;
-    padding: 6px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    padding: 5px;
     border-radius: 16px;
   }
   .mode-tab {
-    flex: 0 0 calc((100% - 12px) / 3);
+    flex-direction: column;
     justify-content: center;
-    padding: 9px 4px;
-    font-size: 12.5px;
+    gap: 2px;
+    padding: 8px 2px;
+    font-size: 12px;
     border-radius: 11px;
-    min-height: 38px;
+    min-height: 50px;
     white-space: nowrap;
+  }
+  .mode-tab .tab-icon {
+    font-size: 15px;
+    line-height: 1.1;
+  }
+  .sub-tabs {
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .sub-tab {
+    padding: 6px 12px;
+    font-size: 12.5px;
+  }
+  .tarot-pick-stage {
+    gap: 6px;
+  }
+  .tarot-back-card {
+    width: 40px;
+    height: 64px;
+  }
+  .bb-grid {
+    grid-template-columns: 1fr;
   }
   .zodiac-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2250,4 +2272,377 @@ select option {
   height: 16px;
   accent-color: #d4af37;
   cursor: pointer;
+}
+
+/* 二级子玩法胶囊导航 */
+.sub-tabs {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.sub-tab {
+  border: 1px solid rgba(212, 175, 55, 0.24);
+  background: rgba(18, 20, 29, 0.72);
+  color: var(--text-sub);
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.sub-tab:hover {
+  color: var(--gold-bright);
+  border-color: rgba(212, 175, 55, 0.5);
+}
+.sub-tab.active {
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.28), rgba(184, 50, 38, 0.18));
+  border-color: var(--gold);
+  color: var(--gold-bright);
+  font-weight: 600;
+}
+
+/* 仪式感短时触发舞台（不常驻循环，避免移动端闪烁） */
+.ritual-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 12px 12px;
+  margin: 4px 0 16px;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 45%, rgba(212, 175, 55, 0.09), rgba(10, 12, 18, 0.55));
+  border: 1px dashed rgba(212, 175, 55, 0.22);
+}
+.ritual-caption {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--text-sub);
+  text-align: center;
+}
+
+/* 1. 观星灵签摇签筒动画 */
+.lot-tube-wrap {
+  position: relative;
+  width: 120px;
+  height: 136px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.lot-tube-svg {
+  width: 112px;
+  height: 122px;
+  transform-origin: 50% 85%;
+}
+.lot-tube-wrap.is-shaking .lot-tube-svg {
+  animation: tubeShake 0.26s ease-in-out 4;
+}
+@keyframes tubeShake {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(-11deg) translateY(-4px); }
+  75% { transform: rotate(11deg) translateY(-4px); }
+}
+.lot-stick-pop {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  transform: translateX(-50%) translateY(24px);
+  opacity: 0;
+  width: 22px;
+  padding: 6px 2px;
+  border-radius: 5px 5px 2px 2px;
+  background: linear-gradient(180deg, #b83226 0%, #b83226 24%, #f5e1a4 24%, #d4af37 100%);
+  color: #161108;
+  font-family: var(--font-serif);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  box-shadow: 0 4px 14px rgba(212, 175, 55, 0.45);
+  pointer-events: none;
+  z-index: 2;
+}
+.lot-tube-wrap.is-popped .lot-stick-pop {
+  animation: stickPop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes stickPop {
+  0% { opacity: 0; transform: translateX(-50%) translateY(26px) scale(0.85); }
+  55% { opacity: 1; transform: translateX(-50%) translateY(-28px) scale(1.06); }
+  100% { opacity: 1; transform: translateX(-50%) translateY(-18px) scale(1); }
+}
+
+/* 2. 韦特塔罗亲手抽牌 + 3D 翻牌 */
+.tarot-pick-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 6px;
+  perspective: 800px;
+}
+.tarot-back-card {
+  width: 56px;
+  height: 88px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  perspective: 600px;
+  transition: transform 0.25s ease;
+}
+.tarot-back-card:hover {
+  transform: translateY(-6px);
+}
+.tarot-back-card.picked {
+  transform: translateY(-10px);
+}
+.tb-inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tarot-back-card.picked .tb-inner {
+  transform: rotateY(180deg);
+}
+.tb-front, .tb-flipped {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+}
+.tb-front {
+  background: linear-gradient(155deg, #1b1f30, #0d0f18);
+  border: 1.5px solid rgba(212, 175, 55, 0.5);
+  color: var(--gold);
+  box-shadow: inset 0 0 0 3px rgba(212, 175, 55, 0.14);
+}
+.tb-flipped {
+  transform: rotateY(180deg);
+  background: linear-gradient(155deg, rgba(212, 175, 55, 0.32), rgba(184, 50, 38, 0.22));
+  border: 1.5px solid var(--gold-bright);
+  color: var(--gold-bright);
+  box-shadow: 0 0 14px rgba(212, 175, 55, 0.35);
+}
+
+/* 3. 周易三枚古铜钱摇卦动画 */
+.coin-stage {
+  flex-direction: row;
+  gap: 22px;
+  padding: 16px 12px;
+}
+.ancient-coin {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f7e4a5, #c4932c 68%, #7a5814 100%);
+  border: 2px solid #f5e1a4;
+  box-shadow: 0 4px 14px rgba(212, 175, 55, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.coin-hole {
+  width: 14px;
+  height: 14px;
+  background: #0d0f16;
+  border: 1.5px solid #6b4d12;
+}
+.coin-txt {
+  position: absolute;
+  bottom: 4px;
+  font-size: 9px;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  color: #3a2705;
+  letter-spacing: 1px;
+}
+.coin-stage.is-tossing .ancient-coin {
+  animation: coinToss 0.85s ease-in-out 1;
+}
+.coin-stage.is-tossing .ancient-coin:nth-child(2) {
+  animation-delay: 0.09s;
+}
+.coin-stage.is-tossing .ancient-coin:nth-child(3) {
+  animation-delay: 0.18s;
+}
+@keyframes coinToss {
+  0% { transform: translateY(0) rotateX(0deg); }
+  45% { transform: translateY(-28px) rotateX(540deg); }
+  100% { transform: translateY(0) rotateX(1080deg); }
+}
+
+/* 4. 答案之书翻页动画 */
+.mystic-book {
+  position: relative;
+  width: 122px;
+  height: 156px;
+  perspective: 800px;
+}
+.book-spine {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  border-radius: 6px 0 0 6px;
+  background: linear-gradient(90deg, #5e4414, #b68422);
+}
+.book-cover {
+  position: absolute;
+  inset: 0 0 0 10px;
+  border-radius: 2px 10px 10px 2px;
+  background: linear-gradient(155deg, #1b1720, #0d0c12);
+  border: 1.5px solid rgba(212, 175, 55, 0.65);
+  padding: 8px;
+  transform-origin: left center;
+  z-index: 2;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.book-border {
+  height: 100%;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.book-emblem { color: var(--gold-bright); font-size: 20px; }
+.book-title { font-family: var(--font-serif); font-size: 17px; font-weight: 700; color: var(--gold-bright); letter-spacing: 2px; }
+.book-sub { font-size: 8px; color: var(--text-sub); letter-spacing: 0.5px; }
+.book-page-leaf {
+  position: absolute;
+  inset: 5px 4px 5px 12px;
+  border-radius: 2px 8px 8px 2px;
+  background: linear-gradient(90deg, #dfd2b5, #f5ecd7);
+  z-index: 1;
+}
+.mystic-book.is-opening .book-cover {
+  transform: rotateY(-135deg);
+}
+
+/* 5. 今日好运盲盒开盒动画 */
+.gift-box {
+  position: relative;
+  width: 96px;
+  height: 92px;
+  margin-top: 8px;
+}
+.gift-lid {
+  position: absolute;
+  top: 0;
+  left: -4px;
+  right: -4px;
+  height: 24px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #e7c76b, #b68422);
+  border: 1px solid #fff0bf;
+  z-index: 2;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gift-body {
+  position: absolute;
+  top: 22px;
+  left: 4px;
+  right: 4px;
+  bottom: 0;
+  border-radius: 4px 4px 12px 12px;
+  background: linear-gradient(160deg, #271a18, #140f12);
+  border: 1.5px solid rgba(212, 175, 55, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gift-seal {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: #b83226;
+  border: 1px solid #f5e1a4;
+  color: #fcebd1;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.gift-box.is-opening {
+  animation: boxWiggle 0.25s ease-in-out 2;
+}
+.gift-box.is-opened .gift-lid {
+  transform: translateY(-22px) rotate(-14deg);
+}
+@keyframes boxWiggle {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  25% { transform: scale(1.05) rotate(-5deg); }
+  75% { transform: scale(1.05) rotate(5deg); }
+}
+
+/* 答案之书 & 盲盒即时结果卡 */
+.fun-result-box {
+  margin-top: 18px;
+  padding: 18px 16px;
+  border-radius: 14px;
+  background: linear-gradient(165deg, rgba(212, 175, 55, 0.10), rgba(10, 12, 18, 0.85));
+  border: 1px solid rgba(212, 175, 55, 0.38);
+}
+.fun-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.answer-quote {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  text-align: center;
+  line-height: 1.6;
+  padding: 14px 10px;
+}
+.answer-sub {
+  text-align: center;
+  color: var(--text-sub);
+  font-size: 13.5px;
+  margin-bottom: 16px;
+}
+.fun-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.fun-result-actions .btn-send {
+  padding: 10px 18px;
+}
+.bb-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.bb-date { font-size: 12px; color: var(--text-sub); }
+.bb-keyword { font-family: var(--font-serif); font-size: 30px; font-weight: 700; color: var(--gold-bright); line-height: 1.25; }
+.bb-title { font-size: 14px; color: var(--text-main); margin-top: 2px; }
+.bb-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
 }

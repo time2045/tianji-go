@@ -73,6 +73,9 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("/api/tarot/draw", s.handleTarotDraw)
 	mux.HandleFunc("/api/divination/cast", s.handleDivinationCast)
 	mux.HandleFunc("/api/lot/draw", s.handleLotDraw)
+	mux.HandleFunc("/api/fun/answer-book", s.handleAnswerBook)
+	mux.HandleFunc("/api/fun/answer-book/interpret", s.handleAnswerBookInterpret)
+	mux.HandleFunc("/api/fun/blindbox", s.handleBlindBox)
 	mux.HandleFunc("/api/qrcode", s.handleQRCode)
 	mux.HandleFunc("/api/chat", s.handleChat)
 	mux.HandleFunc("/api/track", s.handleTrack)
@@ -605,6 +608,54 @@ func (s *Server) handleQRCode(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 	_, _ = w.Write(pngBytes)
+}
+
+func (s *Server) handleAnswerBook(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req struct {
+		Question string `json:"question"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	ans := bazi.DrawAnswerBook(req.Question)
+	ctxText := prompt.FormatAnswerBookContext(ans)
+	s.logUserInput(r, "answer_book", "答案之书", userProfileMeta{}, ans.Question, req, fmt.Sprintf("第%d页：%s", ans.No, ans.Answer))
+	writeJSON(w, http.StatusOK, map[string]any{
+		"answer":  ans,
+		"context": ctxText,
+	})
+}
+
+func (s *Server) handleAnswerBookInterpret(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req bazi.AnswerBookItem
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Answer) == "" {
+		writeError(w, http.StatusBadRequest, "请先翻开答案之书再请大师深解")
+		return
+	}
+	ctxText := prompt.FormatAnswerBookContext(&req)
+	recID := s.logUserInput(r, "answer_book_ai", "答案深解", userProfileMeta{}, req.Question, req, req.Answer)
+	s.streamSSE(w, r, recID, "answer_book", map[string]any{
+		"answer":  req,
+		"context": ctxText,
+	}, prompt.BuildAnswerBookMessages(&req))
+}
+
+func (s *Server) handleBlindBox(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	box := bazi.OpenDailyBlindBox()
+	s.logUserInput(r, "blindbox", "今日盲盒", userProfileMeta{}, "拆开今日好运盲盒", map[string]any{"date": box.Date}, fmt.Sprintf("%s（%d分）", box.Keyword, box.LuckyScore))
+	writeJSON(w, http.StatusOK, map[string]any{
+		"blindbox": box,
+	})
 }
 
 type chatReq struct {

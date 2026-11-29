@@ -71,27 +71,24 @@
       <h1 class="hero-title">五行算命大师</h1>
       <p class="hero-sub">精准四柱排盘 × 东方命理美学，读懂你的天赋底色、每日运势与缘分契合</p>
 
-      <!-- 模式切换（六大术数：移动端 3×2 完美对称） -->
-      <nav class="mode-tabs mode-tabs-6" role="tablist">
-        <button class="mode-tab active" data-mode="personal" role="tab" aria-selected="true">
-          <span class="tab-icon">✦</span> 八字精批
+      <!-- 模式切换（四大极简主入口：移动端单行4列零折行） -->
+      <nav class="mode-tabs mode-tabs-4" role="tablist">
+        <button class="mode-tab active" data-cat="mingli" role="tab" aria-selected="true">
+          <span class="tab-icon">✦</span><span class="tab-label">命理星象</span>
         </button>
-        <button class="mode-tab" data-mode="hepan" role="tab" aria-selected="false">
-          <span class="tab-icon">❖</span> 缘分合盘
+        <button class="mode-tab" data-cat="hepan" role="tab" aria-selected="false">
+          <span class="tab-icon">❖</span><span class="tab-label">缘分合盘</span>
         </button>
-        <button class="mode-tab" data-mode="constellation" role="tab" aria-selected="false">
-          <span class="tab-icon">★</span> 十二星座
+        <button class="mode-tab" data-cat="divine" role="tab" aria-selected="false">
+          <span class="tab-icon">☾</span><span class="tab-label">占卜问事</span>
         </button>
-        <button class="mode-tab" data-mode="tarot" role="tab" aria-selected="false">
-          <span class="tab-icon">☾</span> 韦特塔罗
-        </button>
-        <button class="mode-tab" data-mode="divination" role="tab" aria-selected="false">
-          <span class="tab-icon">☯</span> 周易起卦
-        </button>
-        <button class="mode-tab" data-mode="lot" role="tab" aria-selected="false">
-          <span class="tab-icon">✧</span> 观星灵签
+        <button class="mode-tab" data-cat="fun" role="tab" aria-selected="false">
+          <span class="tab-icon">✧</span><span class="tab-label">灵签趣玩</span>
         </button>
       </nav>
+
+      <!-- 二级子玩法切换胶囊 -->
+      <div class="sub-tabs" id="sub-tabs" role="tablist"></div>
     </header>
 
     <!-- 个人排盘表单 -->
@@ -433,11 +430,24 @@
           <label>心中默念你想占卜的问题（越具体解牌越准）</label>
           <input type="text" id="t-question" placeholder="例如：我和 TA 接下来的关系走向如何？近期适合开启新计划吗？" maxlength="100" />
         </div>
+
+        <div class="field field-full">
+          <label>亲手抽取 3 张牌（已选 <strong id="t-picked-count" style="color:var(--gold-bright)">0</strong> / 3，也可直接点下方一键代抽）</label>
+          <div class="tarot-pick-stage" id="tarot-pick-stage">
+            <button type="button" class="tarot-back-card" data-idx="0"><span class="tb-inner"><span class="tb-front">☾</span><span class="tb-flipped">✦</span></span></button>
+            <button type="button" class="tarot-back-card" data-idx="1"><span class="tb-inner"><span class="tb-front">☾</span><span class="tb-flipped">✦</span></span></button>
+            <button type="button" class="tarot-back-card" data-idx="2"><span class="tb-inner"><span class="tb-front">☾</span><span class="tb-flipped">✦</span></span></button>
+            <button type="button" class="tarot-back-card" data-idx="3"><span class="tb-inner"><span class="tb-front">☾</span><span class="tb-flipped">✦</span></span></button>
+            <button type="button" class="tarot-back-card" data-idx="4"><span class="tb-inner"><span class="tb-front">☾</span><span class="tb-flipped">✦</span></span></button>
+            <button type="button" class="tarot-back-card" data-idx="5"><span class="tb-inner"><span class="tb-front">☾</span><span class="tb-flipped">✦</span></span></button>
+            <button type="button" class="tarot-back-card" data-idx="6"><span class="tb-inner"><span class="tb-front">☾</span><span class="tb-flipped">✦</span></span></button>
+          </div>
+        </div>
       </div>
 
       <button type="button" id="btn-tarot-submit" class="btn-primary">
         <span class="btn-glow"></span>
-        <span>洗牌起阵 · 抽取三张塔罗牌</span>
+        <span>洗牌起阵 · 一键抽取三张塔罗牌</span>
       </button>
     </section>
 
@@ -484,9 +494,16 @@
         </div>
       </div>
 
+      <!-- 三枚古铜钱摇卦仪式台 -->
+      <div class="ritual-stage coin-stage" id="coin-stage">
+        <div class="ancient-coin"><span class="coin-hole"></span><span class="coin-txt">通宝</span></div>
+        <div class="ancient-coin"><span class="coin-hole"></span><span class="coin-txt">通宝</span></div>
+        <div class="ancient-coin"><span class="coin-hole"></span><span class="coin-txt">通宝</span></div>
+      </div>
+
       <button type="button" id="btn-divination-submit" class="btn-primary">
         <span class="btn-glow"></span>
-        <span>诚心起卦 · 梅花易数断吉凶</span>
+        <span>诚心摇卦 · 梅花易数断吉凶</span>
       </button>
     </section>
 
@@ -516,10 +533,129 @@
         </div>
       </div>
 
+      <!-- 暗黑鎏金摇签筒动画区 -->
+      <div class="ritual-stage lot-shaker-stage" id="lot-shaker-stage">
+        <div class="lot-tube-wrap" id="lot-tube-wrap">
+          <div class="lot-stick-pop" id="lot-stick-pop">上签</div>
+          <svg class="lot-tube-svg" viewBox="0 0 120 130" fill="none">
+            <rect x="40" y="18" width="6" height="36" rx="2" fill="#E5C675" transform="rotate(-12 43 36)" />
+            <rect x="52" y="12" width="6" height="40" rx="2" fill="#F5E1A4" transform="rotate(-3 55 32)" />
+            <rect x="64" y="14" width="6" height="38" rx="2" fill="#D4AF37" transform="rotate(6 67 33)" />
+            <rect x="75" y="20" width="6" height="34" rx="2" fill="#C99B3B" transform="rotate(14 78 37)" />
+            <rect x="28" y="42" width="64" height="76" rx="10" fill="url(#tubeGrad)" stroke="#D4AF37" stroke-width="2" />
+            <rect x="24" y="38" width="72" height="11" rx="5" fill="#1C1914" stroke="#F5E1A4" stroke-width="1.5" />
+            <rect x="48" y="64" width="24" height="36" rx="4" fill="#B83226" stroke="#F5E1A4" stroke-width="1.2" />
+            <text x="60" y="80" fill="#FCEBD1" font-size="13" font-family="Songti SC, serif" font-weight="bold" text-anchor="middle">灵</text>
+            <text x="60" y="95" fill="#FCEBD1" font-size="13" font-family="Songti SC, serif" font-weight="bold" text-anchor="middle">签</text>
+            <defs>
+              <linearGradient id="tubeGrad" x1="28" y1="42" x2="92" y2="118" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#2B2418" />
+                <stop offset="50%" stop-color="#171410" />
+                <stop offset="100%" stop-color="#271F14" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="ritual-caption" id="lot-ritual-tip">静心默念所求，点击下方摇动鎏金签筒</div>
+      </div>
+
       <button type="button" id="btn-lot-submit" class="btn-primary">
         <span class="btn-glow"></span>
         <span>诚心摇签 · 抽取今日灵签</span>
       </button>
+    </section>
+
+    <!-- 答案之书表单与翻页互动面板 -->
+    <section id="panel-answer" class="card form-card hidden">
+      <div class="card-corner tl"></div>
+      <div class="card-corner tr"></div>
+      <div class="card-corner bl"></div>
+      <div class="card-corner br"></div>
+
+      <div class="form-grid">
+        <div class="field field-full">
+          <label>心中默念一个让你纠结的问题（例如：要不要发那条消息？这个机会该不该接？）</label>
+          <input type="text" id="ans-question" placeholder="选填，默念在心里也可以，填写后支持请大师深度破译" maxlength="100" />
+        </div>
+      </div>
+
+      <div class="ritual-stage answer-book-stage" id="answer-book-stage">
+        <div class="mystic-book" id="mystic-book">
+          <div class="book-spine"></div>
+          <div class="book-cover">
+            <div class="book-border">
+              <span class="book-emblem">✦</span>
+              <span class="book-title">答案之书</span>
+              <span class="book-sub">THE BOOK OF ANSWERS</span>
+            </div>
+          </div>
+          <div class="book-page-leaf"></div>
+        </div>
+        <div class="ritual-caption" id="ans-ritual-tip">闭眼默念问题 3 秒，点击翻开属于你的那一页</div>
+      </div>
+
+      <button type="button" id="btn-answer-submit" class="btn-primary">
+        <span class="btn-glow"></span>
+        <span>感应翻页 · 揭晓此刻答案</span>
+      </button>
+
+      <!-- 答案之书即时结果卡片 -->
+      <div id="answer-result-box" class="fun-result-box hidden">
+        <div class="fun-result-head">
+          <span class="seal small" id="ans-tone-badge">洞察</span>
+          <span class="muted-note" id="ans-meta"></span>
+        </div>
+        <div class="answer-quote" id="ans-main-text"></div>
+        <div class="answer-sub" id="ans-sub-text"></div>
+        <div class="fun-result-actions">
+          <button type="button" id="btn-answer-ai" class="btn-send">✦ 请大师结合问题深解</button>
+          <button type="button" id="btn-export-answer" class="btn-outline">生成古风答案签</button>
+          <button type="button" id="btn-answer-again" class="btn-outline">再翻一页</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 今日好运盲盒面板 -->
+    <section id="panel-blindbox" class="card form-card hidden">
+      <div class="card-corner tl"></div>
+      <div class="card-corner tr"></div>
+      <div class="card-corner bl"></div>
+      <div class="card-corner br"></div>
+
+      <div class="ritual-stage blindbox-stage" id="blindbox-stage">
+        <div class="gift-box" id="gift-box">
+          <div class="gift-lid"></div>
+          <div class="gift-body">
+            <span class="gift-seal">福</span>
+          </div>
+        </div>
+        <div class="ritual-caption" id="bb-ritual-tip">零输入秒开今日专属好运盲盒，每日打卡接好运</div>
+      </div>
+
+      <button type="button" id="btn-blindbox-submit" class="btn-primary">
+        <span class="btn-glow"></span>
+        <span>拆开今日好运盲盒</span>
+      </button>
+
+      <div id="blindbox-result-box" class="fun-result-box hidden">
+        <div class="bb-hero">
+          <div>
+            <div class="bb-date" id="bb-date"></div>
+            <div class="bb-keyword" id="bb-keyword"></div>
+            <div class="bb-title" id="bb-title"></div>
+          </div>
+          <div class="daily-score-box">
+            <span class="daily-score-num" id="bb-score">92</span>
+            <span class="score-unit">/ 100 好运值</span>
+          </div>
+        </div>
+        <div class="bb-grid" id="bb-grid"></div>
+        <div class="daily-quote" id="bb-quote"></div>
+        <div class="fun-result-actions">
+          <button type="button" id="btn-export-blindbox" class="btn-send">✦ 生成今日盲盒签图</button>
+          <button type="button" id="btn-blindbox-again" class="btn-outline">再拆一个盲盒</button>
+        </div>
+      </div>
     </section>
 
     <!-- 结果展示区域 -->

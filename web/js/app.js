@@ -103,6 +103,9 @@
     currentDivination: null,
     currentLot: null,
     currentLotQuestion: '',
+    currentAnswer: null,
+    currentBlindBox: null,
+    tarotPicked: [],
     currentContext: '',
     aiText: '',
     reasoningText: '',
@@ -397,8 +400,83 @@
     if (ok) trackEvent('copy', `复制文本 (${clean.length}字)`);
   }
 
+  const NAV_CATEGORIES = {
+    mingli: [
+      { mode: 'personal', label: '✦ 八字精批' },
+      { mode: 'constellation', label: '★ 十二星座' },
+    ],
+    hepan: [
+      { mode: 'hepan', label: '❖ 八字合盘' },
+      { mode: 'constellation_match', label: '♥ 星座配对' },
+    ],
+    divine: [
+      { mode: 'tarot', label: '☾ 韦特塔罗' },
+      { mode: 'divination', label: '☯ 周易起卦' },
+    ],
+    fun: [
+      { mode: 'lot', label: '✧ 观星灵签' },
+      { mode: 'answer', label: '📖 答案之书' },
+      { mode: 'blindbox', label: '🎁 今日盲盒' },
+    ],
+  };
+
+  function setConstellationSubMode(isMatch) {
+    const group = document.querySelector('.segmented[data-group="c-mode"]');
+    if (group) {
+      group.querySelectorAll('.seg-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.value === (isMatch ? 'match' : 'personal'));
+      });
+    }
+    $('c-personal-signs').classList.toggle('hidden', isMatch);
+    document.querySelectorAll('.c-only-personal').forEach((el) => el.classList.toggle('hidden', isMatch));
+    document.querySelectorAll('.c-only-match').forEach((el) => el.classList.toggle('hidden', !isMatch));
+  }
+
+  function switchSubMode(mode) {
+    state.mode = mode;
+    const isCon = mode === 'constellation' || mode === 'constellation_match';
+    if (isCon) {
+      setConstellationSubMode(mode === 'constellation_match');
+    }
+    $('panel-personal').classList.toggle('hidden', mode !== 'personal');
+    $('panel-hepan').classList.toggle('hidden', mode !== 'hepan');
+    $('panel-constellation').classList.toggle('hidden', !isCon);
+    $('panel-tarot').classList.toggle('hidden', mode !== 'tarot');
+    $('panel-divination').classList.toggle('hidden', mode !== 'divination');
+    $('panel-lot').classList.toggle('hidden', mode !== 'lot');
+    $('panel-answer').classList.toggle('hidden', mode !== 'answer');
+    $('panel-blindbox').classList.toggle('hidden', mode !== 'blindbox');
+
+    const hasRes =
+      (mode === 'personal' && state.currentChart) ||
+      (mode === 'hepan' && state.currentHepan) ||
+      (isCon && state.currentConstellation) ||
+      (mode === 'tarot' && state.currentTarot) ||
+      (mode === 'divination' && state.currentDivination) ||
+      (mode === 'lot' && state.currentLot) ||
+      (mode === 'answer' && state.currentAnswer && state.aiText);
+    $('result-area').classList.toggle('hidden', !hasRes);
+  }
+
+  function renderSubTabs(catKey, activeMode) {
+    const items = NAV_CATEGORIES[catKey] || NAV_CATEGORIES.mingli;
+    const targetMode = activeMode || items[0].mode;
+    const wrap = $('sub-tabs');
+    wrap.innerHTML = items.map((it) => `
+      <button type="button" class="sub-tab ${it.mode === targetMode ? 'active' : ''}" data-mode="${it.mode}">${it.label}</button>
+    `).join('');
+    wrap.querySelectorAll('.sub-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        wrap.querySelectorAll('.sub-tab').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        switchSubMode(btn.dataset.mode);
+      });
+    });
+    switchSubMode(targetMode);
+  }
+
   function bindControls() {
-    // 模式切换（四大术数）
+    // 顶部四大极简主导航 + 二级子玩法胶囊
     document.querySelectorAll('.mode-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.mode-tab').forEach((b) => {
@@ -407,23 +485,10 @@
         });
         btn.classList.add('active');
         btn.setAttribute('aria-selected', 'true');
-        state.mode = btn.dataset.mode;
-        $('panel-personal').classList.toggle('hidden', state.mode !== 'personal');
-        $('panel-hepan').classList.toggle('hidden', state.mode !== 'hepan');
-        $('panel-constellation').classList.toggle('hidden', state.mode !== 'constellation');
-        $('panel-tarot').classList.toggle('hidden', state.mode !== 'tarot');
-        $('panel-divination').classList.toggle('hidden', state.mode !== 'divination');
-        $('panel-lot').classList.toggle('hidden', state.mode !== 'lot');
-        const hasRes =
-          (state.mode === 'personal' && state.currentChart) ||
-          (state.mode === 'hepan' && state.currentHepan) ||
-          (state.mode === 'constellation' && state.currentConstellation) ||
-          (state.mode === 'tarot' && state.currentTarot) ||
-          (state.mode === 'divination' && state.currentDivination) ||
-          (state.mode === 'lot' && state.currentLot);
-        $('result-area').classList.toggle('hidden', !hasRes);
+        renderSubTabs(btn.dataset.cat);
       });
     });
+    renderSubTabs('mingli', 'personal');
 
     // 分段按钮
     document.querySelectorAll('.segmented').forEach((group) => {
@@ -478,7 +543,30 @@
     $('btn-tarot-submit').addEventListener('click', runTarotDraw);
     $('btn-divination-submit').addEventListener('click', runDivinationCast);
     $('btn-lot-submit').addEventListener('click', runLotDraw);
+    $('btn-answer-submit').addEventListener('click', runAnswerBook);
+    $('btn-answer-again').addEventListener('click', runAnswerBook);
+    $('btn-answer-ai').addEventListener('click', runAnswerBookAI);
+    $('btn-blindbox-submit').addEventListener('click', runBlindBox);
+    $('btn-blindbox-again').addEventListener('click', runBlindBox);
     $('btn-run-naming').addEventListener('click', runNamingReading);
+
+    // 塔罗亲手抽牌 3D 翻牌交互
+    document.querySelectorAll('#tarot-pick-stage .tarot-back-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        if (state.streaming) return;
+        const idx = card.dataset.idx;
+        if (state.tarotPicked.includes(idx)) return;
+        if (state.tarotPicked.length >= 3) {
+          resetTarotPickStage();
+        }
+        state.tarotPicked.push(idx);
+        card.classList.add('picked');
+        $('t-picked-count').textContent = String(state.tarotPicked.length);
+        if (state.tarotPicked.length === 3) {
+          setTimeout(() => runTarotDraw(true), 420);
+        }
+      });
+    });
 
     $('c-with-bazi').addEventListener('change', (e) => {
       $('c-birth-wrap').classList.toggle('hidden', !e.target.checked);
@@ -505,6 +593,8 @@
     $('btn-export-tarot').addEventListener('click', () => openShareModal('tarot'));
     $('btn-export-divination').addEventListener('click', () => openShareModal('divination'));
     $('btn-export-lot').addEventListener('click', () => openShareModal('lot'));
+    $('btn-export-answer').addEventListener('click', () => openShareModal('answer'));
+    $('btn-export-blindbox').addEventListener('click', () => openShareModal('blindbox'));
     $('btn-export-reading').addEventListener('click', () => openShareModal('reading'));
     $('btn-export-naming').addEventListener('click', () => openShareModal('naming'));
     $('btn-export-chat-all').addEventListener('click', () => openShareModal('chat_all'));
@@ -1243,8 +1333,28 @@
     ]);
   }
 
-  async function runTarotDraw() {
+  function resetTarotPickStage() {
+    state.tarotPicked = [];
+    $('t-picked-count').textContent = '0';
+    document.querySelectorAll('#tarot-pick-stage .tarot-back-card').forEach((c) => c.classList.remove('picked'));
+  }
+
+  async function runTarotDraw(fromHandPick = false) {
     if (state.streaming) return;
+    if (!fromHandPick) {
+      resetTarotPickStage();
+      const cards = Array.from(document.querySelectorAll('#tarot-pick-stage .tarot-back-card'));
+      const picks = [1, 3, 5];
+      for (let i = 0; i < picks.length; i++) {
+        if (cards[picks[i]]) {
+          cards[picks[i]].classList.add('picked');
+          state.tarotPicked.push(String(picks[i]));
+          $('t-picked-count').textContent = String(i + 1);
+        }
+        await new Promise((r) => setTimeout(r, 170));
+      }
+      await new Promise((r) => setTimeout(r, 260));
+    }
     const payload = {
       category: getPillValue('t-cat-group'),
       name: $('t-name').value.trim(),
@@ -1334,6 +1444,13 @@
 
   async function runDivinationCast() {
     if (state.streaming) return;
+    const coinStage = $('coin-stage');
+    if (coinStage) {
+      coinStage.classList.remove('is-tossing');
+      void coinStage.offsetWidth;
+      coinStage.classList.add('is-tossing');
+      await new Promise((r) => setTimeout(r, 900));
+    }
     const payload = {
       category: getPillValue('d-cat-group'),
       question: $('d-question').value.trim(),
@@ -1402,6 +1519,19 @@
 
   async function runLotDraw() {
     if (state.streaming) return;
+    const tube = $('lot-tube-wrap');
+    const tip = $('lot-ritual-tip');
+    if (tube) {
+      tube.classList.remove('is-shaking', 'is-popped');
+      void tube.offsetWidth;
+      tube.classList.add('is-shaking');
+      if (tip) tip.textContent = '正在摇动鎏金签筒，静候灵签落下...';
+      await new Promise((r) => setTimeout(r, 1020));
+      tube.classList.remove('is-shaking');
+      tube.classList.add('is-popped');
+      if (tip) tip.textContent = '✦ 灵签已落！正在为你展开签诗与大师解签...';
+      await new Promise((r) => setTimeout(r, 420));
+    }
     const payload = {
       category: getPillValue('l-cat-group'),
       question: $('l-question').value.trim(),
@@ -1443,6 +1573,139 @@
       renderRetryBox('当前网络或推演服务偶发波动，请稍候片刻后点击下方按钮重新推演');
     } finally {
       finishReadingUI('btn-lot-submit');
+    }
+  }
+
+  // --- 答案之书（翻页动画 + 即时神谕 + 按需 AI 深解）---
+  async function runAnswerBook() {
+    if (state.streaming) return;
+    const btn = $('btn-answer-submit');
+    const book = $('mystic-book');
+    const tip = $('ans-ritual-tip');
+    btn.disabled = true;
+    if (book) {
+      book.classList.remove('is-opening');
+      void book.offsetWidth;
+      book.classList.add('is-opening');
+    }
+    if (tip) tip.textContent = '正在感应此刻心念，翻开命运之页...';
+
+    try {
+      const [resp] = await Promise.all([
+        fetch('/api/fun/answer-book', {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, getClientMetaHeaders()),
+          body: JSON.stringify({ question: $('ans-question').value.trim() }),
+        }),
+        new Promise((r) => setTimeout(r, 750)),
+      ]);
+      const data = await resp.json();
+      if (!resp.ok || !data.answer) throw new Error(data.error || '翻页失败');
+      state.currentAnswer = data.answer;
+      state.currentContext = data.context;
+      $('ans-tone-badge').textContent = data.answer.tone || '神谕';
+      $('ans-meta').textContent = `第 ${data.answer.no} 页 · ${data.answer.drawn_at}`;
+      $('ans-main-text').textContent = `「 ${data.answer.answer} 」`;
+      $('ans-sub-text').textContent = data.answer.sub_text || '';
+      $('answer-result-box').classList.remove('hidden');
+      if (tip) tip.textContent = '✦ 答案已显现，可保存古风签图或请大师深度破译';
+    } catch (_) {
+      if (tip) tip.textContent = '网络偶发波动，请再点一次翻开答案之书';
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function runAnswerBookAI() {
+    if (state.streaming || !state.currentAnswer) return;
+    hideAllSummaryCards();
+    prepareReadingUI('btn-answer-ai');
+    try {
+      await fetchSSE('/api/fun/answer-book/interpret', state.currentAnswer, {
+        answer_book: (data) => {
+          state.currentContext = data.context;
+          setQuickQuestions([
+            '这句神谕对我目前最具体的行动提醒是什么？',
+            '如果我按这个方向走，近期需要注意什么？',
+          ]);
+          $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+        status: (s) => updateAIStatusBar('running', s.message || '大师正在深度破译神谕...'),
+        reasoning: (d) => appendReasoning(d.text || ''),
+        delta: (d) => {
+          onWritingStarted();
+          state.aiText += d.text || '';
+          $('ai-output').innerHTML = renderMarkdown(state.aiText);
+          $('ai-char-count').textContent = `正文 ${state.aiText.length} 字`;
+          $('btn-export-reading').classList.remove('hidden');
+          $('btn-copy-reading').classList.remove('hidden');
+        },
+        error: (err) => handleStreamError(err),
+        done: (d) => {
+          if (d && d.ok) {
+            $('ai-status').textContent = '破译完成';
+            updateAIStatusBar('done', '答案之书深解已完成，支持复制文本或导出长图');
+            state.chatHistory.push({ role: 'assistant', content: state.aiText });
+          }
+        },
+      });
+    } catch (_) {
+      $('ai-status').textContent = '解读异常';
+      updateAIStatusBar('error', '当前网络或推演服务偶发波动，请稍候片刻后重试');
+      renderRetryBox('当前网络或推演服务偶发波动，请稍候片刻后点击下方按钮重新推演');
+    } finally {
+      finishReadingUI('btn-answer-ai');
+    }
+  }
+
+  // --- 今日好运盲盒（零输入秒拆开盒动画）---
+  async function runBlindBox() {
+    const btn = $('btn-blindbox-submit');
+    const boxEl = $('gift-box');
+    const tip = $('bb-ritual-tip');
+    btn.disabled = true;
+    if (boxEl) {
+      boxEl.classList.remove('is-opening', 'is-opened');
+      void boxEl.offsetWidth;
+      boxEl.classList.add('is-opening');
+    }
+    if (tip) tip.textContent = '正在拆开今日专属好运盲盒...';
+
+    try {
+      const [resp] = await Promise.all([
+        fetch('/api/fun/blindbox', {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, getClientMetaHeaders()),
+          body: '{}',
+        }),
+        new Promise((r) => setTimeout(r, 620)),
+      ]);
+      const data = await resp.json();
+      if (!resp.ok || !data.blindbox) throw new Error(data.error || '开盒失败');
+      if (boxEl) {
+        boxEl.classList.remove('is-opening');
+        boxEl.classList.add('is-opened');
+      }
+      const b = data.blindbox;
+      state.currentBlindBox = b;
+      $('bb-date').textContent = `${b.date} · 今日专属盲盒`;
+      $('bb-keyword').textContent = b.keyword;
+      $('bb-title').textContent = `✦ ${b.title}`;
+      $('bb-score').textContent = String(b.lucky_score);
+      $('bb-grid').innerHTML = `
+        <div class="metric-box"><div class="metric-k">✦ 今日宜</div><div class="metric-v">${escHtml(b.suitable)}</div></div>
+        <div class="metric-box"><div class="metric-k">✦ 今日忌</div><div class="metric-v">${escHtml(b.avoid)}</div></div>
+        <div class="metric-box"><div class="metric-k">✦ 开运穿搭色</div><div class="metric-v">${escHtml(b.lucky_color)}</div></div>
+        <div class="metric-box"><div class="metric-k">✦ 今日宜吃</div><div class="metric-v">${escHtml(b.lucky_food)}</div></div>
+        <div class="metric-box" style="grid-column:1/-1;"><div class="metric-k">✦ 开运 BGM</div><div class="metric-v">${escHtml(b.lucky_music)}</div></div>
+      `;
+      $('bb-quote').textContent = `「 ${b.quote} 」`;
+      $('blindbox-result-box').classList.remove('hidden');
+      if (tip) tip.textContent = '✦ 今日好运已送达！可保存签图打卡或再拆一个';
+    } catch (_) {
+      if (tip) tip.textContent = '网络偶发波动，请再点一次拆盲盒';
+    } finally {
+      btn.disabled = false;
     }
   }
 
@@ -1731,10 +1994,12 @@
     if (state.streaming) return;
     switch (state.mode) {
       case 'hepan': runHepanReading(); break;
-      case 'constellation': runConstellationAnalyze(); break;
+      case 'constellation':
+      case 'constellation_match': runConstellationAnalyze(); break;
       case 'tarot': runTarotDraw(); break;
       case 'divination': runDivinationCast(); break;
       case 'lot': runLotDraw(); break;
+      case 'answer': runAnswerBookAI(); break;
       default: runPersonalReading(); break;
     }
   }
@@ -1800,7 +2065,9 @@
       tarot: '韦特塔罗签',
       divination: '梅花易数卦象签',
       lot: '观星灵签',
-      reading: state.currentHepan ? '合盘深度解读' : (state.currentConstellation ? '星座深度解读' : (state.currentTarot ? '韦特塔罗解牌' : (state.currentDivination ? '周易断卦解读' : (state.currentLot ? '灵签深度解签' : '八字深度解读')))),
+      answer: '答案之书神谕签',
+      blindbox: '今日好运盲盒签',
+      reading: state.currentHepan ? '合盘深度解读' : (state.currentConstellation ? '星座深度解读' : (state.currentTarot ? '韦特塔罗解牌' : (state.currentDivination ? '周易断卦解读' : (state.currentLot ? '灵签深度解签' : (state.currentAnswer ? '答案之书深解' : '八字深度解读'))))),
       naming: '五行姓名建议',
       chat_single: '大师追问',
       chat_all: '大师追问合集',
@@ -1853,6 +2120,8 @@
       tarot: '韦特塔罗牌阵签 · 一键保存分享',
       divination: '梅花易数卦象签 · 一键保存分享',
       lot: '观星灵签图 · 一键保存分享',
+      answer: '答案之书神谕签 · 一键保存分享',
+      blindbox: '今日好运盲盒签 · 一键保存分享',
       reading: '大师深度解读长图 · 一键保存发送',
       naming: '五行姓名建议长图 · 一键保存发送',
       chat_single: '大师追问解答长图 · 一键保存发送',
@@ -1999,6 +2268,10 @@
       window.ShareCard.renderDivinationCard(canvas, state.currentDivination, state.aiText, sig);
     } else if (currentShareType === 'lot' && state.currentLot) {
       window.ShareCard.renderLotCard(canvas, state.currentLot, state.currentLotQuestion, state.aiText, sig);
+    } else if (currentShareType === 'answer' && state.currentAnswer) {
+      window.ShareCard.renderAnswerBookCard(canvas, state.currentAnswer, sig);
+    } else if (currentShareType === 'blindbox' && state.currentBlindBox) {
+      window.ShareCard.renderBlindBoxCard(canvas, state.currentBlindBox, sig);
     } else if (currentShareType === 'hepan' && state.currentHepan) {
       canvas.width = 750;
       canvas.height = 1280;

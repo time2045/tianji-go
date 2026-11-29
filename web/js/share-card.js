@@ -1163,6 +1163,124 @@ window.ShareCard = (function () {
     ctx.restore();
   }
 
+  // 生成答案之书神谕签（750 x 1280）
+  function renderAnswerBookCard(canvas, ans, signature) {
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    drawBackground(ctx);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = '22px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillText('观 星 阁 · 答 案 之 书', W / 2, 106);
+
+    ctx.fillStyle = '#B83226';
+    ctx.fillRect(W / 2 - 58, 146, 116, 44);
+    ctx.fillStyle = '#FCEBD1';
+    ctx.font = 'bold 24px "Noto Serif SC", serif';
+    ctx.fillText(ans.tone || '神谕', W / 2, 177);
+
+    ctx.fillStyle = '#C9BFA8';
+    ctx.font = '21px "PingFang SC", sans-serif';
+    ctx.fillText(`第 ${ans.no || 1} 页  ·  ${ans.drawn_at || ''}`, W / 2, 240);
+
+    // 所问问题
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.08)';
+    ctx.fillRect(68, 286, W - 136, 116);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.3)';
+    ctx.strokeRect(68, 286, W - 136, 116);
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = 'bold 20px "Noto Serif SC", serif';
+    ctx.fillText('✦ 心中所问 ✦', W / 2, 326);
+    ctx.fillStyle = '#EDE6D6';
+    ctx.font = '22px "PingFang SC", sans-serif';
+    wrapText(ctx, ans.question || '此刻最需要听见的一句神谕', W / 2, 368, W - 180, 32, 2);
+
+    // 核心神谕大字框
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.11)';
+    ctx.fillRect(68, 456, W - 136, 430);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(68, 456, W - 136, 430);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.2)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(80, 468, W - 160, 406);
+
+    ctx.fillStyle = '#FFF0BF';
+    ctx.font = 'bold 40px "Noto Serif SC", "Songti SC", serif';
+    wrapText(ctx, `「 ${ans.answer || ''} 」`, W / 2, 628, W - 200, 62, 4);
+
+    ctx.fillStyle = '#C9BFA8';
+    ctx.font = '24px "PingFang SC", sans-serif';
+    wrapText(ctx, ans.sub_text || '', W / 2, 816, W - 200, 36, 2);
+
+    ctx.fillStyle = '#9E947E';
+    ctx.font = '21px sans-serif';
+    ctx.fillText(signature || '观星阁 · 答案之书 · 此刻神谕', W / 2, H - 64);
+  }
+
+  // 生成今日好运盲盒日签（750 x 1280）
+  function renderBlindBoxCard(canvas, box, signature) {
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    drawBackground(ctx);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = '22px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillText('观 星 阁 · 今 日 好 运 盲 盒', W / 2, 106);
+
+    ctx.fillStyle = '#C9BFA8';
+    ctx.font = '22px "PingFang SC", sans-serif';
+    ctx.fillText(`${box.date || ''}  ·  今日好运指数 ${box.lucky_score || 92}/100`, W / 2, 160);
+
+    ctx.fillStyle = '#FFF0BF';
+    ctx.font = 'bold 88px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillText(box.keyword || '顺风', W / 2, 288);
+
+    ctx.fillStyle = '#E5C675';
+    ctx.font = 'bold 30px "Noto Serif SC", serif';
+    ctx.fillText(`✦ ${box.title || '万事借东风'} ✦`, W / 2, 348);
+
+    const rows = [
+      ['今日宜', box.suitable],
+      ['今日忌', box.avoid],
+      ['开运穿搭色', box.lucky_color],
+      ['今日宜吃', box.lucky_food],
+      ['开运 BGM', box.lucky_music],
+    ];
+    let y = 416;
+    rows.forEach(([k, v]) => {
+      ctx.fillStyle = 'rgba(212, 175, 55, 0.08)';
+      ctx.fillRect(68, y, W - 136, 84);
+      ctx.strokeStyle = 'rgba(212, 175, 55, 0.24)';
+      ctx.strokeRect(68, y, W - 136, 84);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#D4AF37';
+      ctx.font = 'bold 21px "Noto Serif SC", serif';
+      ctx.fillText(`✦ ${k}`, 92, y + 36);
+      ctx.fillStyle = '#EDE6D6';
+      ctx.font = '22px "PingFang SC", sans-serif';
+      ctx.fillText(v || '', 92, y + 68);
+      y += 98;
+    });
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.1)';
+    ctx.fillRect(68, 932, W - 136, 134);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+    ctx.strokeRect(68, 932, W - 136, 134);
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'italic 25px "Noto Serif SC", serif';
+    wrapText(ctx, `「 ${box.quote || ''} 」`, W / 2, 992, W - 180, 40, 2);
+
+    ctx.fillStyle = '#9E947E';
+    ctx.font = '21px sans-serif';
+    ctx.fillText(signature || '观星阁 · 每日好运盲盒', W / 2, H - 64);
+  }
+
   return {
     renderPersonal,
     renderHepan,
@@ -1171,6 +1289,8 @@ window.ShareCard = (function () {
     renderLotCard,
     renderConstellationCard,
     renderTarotCard,
+    renderAnswerBookCard,
+    renderBlindBoxCard,
     renderReadingPoster,
     drawQRWatermark,
   };

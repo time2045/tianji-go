@@ -133,6 +133,15 @@ func TestUnknownHourAndDivination(t *testing.T) {
 			t.Errorf("塔罗牌字段不完整: %+v", tc)
 		}
 	}
+
+	ans := DrawAnswerBook("明天适合表白吗？")
+	if ans.No <= 0 || ans.Answer == "" {
+		t.Errorf("答案之书抽取异常: %+v", ans)
+	}
+	box := OpenDailyBlindBox()
+	if box.Keyword == "" || box.LuckyScore < 80 {
+		t.Errorf("今日盲盒结果异常: %+v", box)
+	}
 	if got := ConstellationByDate(12, 22).Code; got != "capricorn" {
 		t.Errorf("12月22日应为摩羯座，实际 %s", got)
 	}
