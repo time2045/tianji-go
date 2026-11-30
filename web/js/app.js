@@ -568,6 +568,10 @@
     $('btn-clear-history').addEventListener('click', () => {
       try { localStorage.removeItem(HISTORY_KEY); } catch (_) {}
       renderHistoryBar();
+      if ($('home-daily-bar')) $('home-daily-bar').classList.add('hidden');
+      state.homeDailyChart = null;
+      state.homeDailyData = null;
+      showAppToast('已清空本地测算存档', false);
     });
 
     $('btn-personal-submit').addEventListener('click', runPersonalReading);
@@ -1678,6 +1682,7 @@
     $('btn-lot-submit').disabled = true;
     const tube = $('lot-tube-wrap');
     const tip = $('lot-ritual-tip');
+    if ($('lot-stick-pop')) $('lot-stick-pop').textContent = '灵签';
     if (tube) {
       tube.classList.remove('is-shaking', 'is-popped');
       void tube.offsetWidth;
@@ -1743,6 +1748,8 @@
     const book = $('mystic-book');
     const tip = $('ans-ritual-tip');
     btn.disabled = true;
+    if ($('book-page-no')) $('book-page-no').textContent = '观星神谕';
+    if ($('book-page-text')) $('book-page-text').textContent = '感应中…';
     if (book) {
       book.classList.remove('is-opening');
       void book.offsetWidth;
@@ -1826,6 +1833,7 @@
     const boxEl = $('gift-box');
     const tip = $('bb-ritual-tip');
     btn.disabled = true;
+    if ($('gift-pop-word')) $('gift-pop-word').textContent = '✦';
     if (boxEl) {
       boxEl.classList.remove('is-opening', 'is-opened');
       void boxEl.offsetWidth;
@@ -1961,9 +1969,14 @@
   }
 
   function copyHepanInviteLink() {
+    const nameA = $('a-name').value.trim();
+    if (!nameA) {
+      warnInput('a-name', '请先填写第一位姓名，再生成邀请链接');
+      return;
+    }
     const info = {
       t: 'hepan',
-      n: $('a-name').value.trim() || '好友',
+      n: nameA,
       g: getGroupValue('a-gender') || 'female',
       c: getGroupValue('a-cal') || 'solar',
       y: parseInt($('a-year').value, 10),
@@ -1976,12 +1989,18 @@
     if (!code) return;
     const url = `${window.location.origin}/?invite=${code}&from=invite`;
     copyPlainText(`我在观星阁填好了我的八字，点开只需填你的生日，一秒测测咱俩的缘分契合度 ✨ ${url}`, $('btn-invite-hepan'));
+    showAppToast('已复制专属邀请链接，快发给 TA 吧', false);
   }
 
   function copyConMatchInviteLink() {
+    const nameA = $('cm-a-name').value.trim();
+    if (!nameA) {
+      warnInput('cm-a-name', '请先填写第一位姓名，再生成邀请链接');
+      return;
+    }
     const info = {
       t: 'con',
-      n: $('cm-a-name').value.trim() || '好友',
+      n: nameA,
       g: getGroupValue('cm-a-gender') || 'female',
       y: parseInt($('cm-a-year').value, 10),
       m: parseInt($('cm-a-month').value, 10),
@@ -1993,6 +2012,7 @@
     if (!code) return;
     const url = `${window.location.origin}/?invite=${code}&from=invite`;
     copyPlainText(`我在观星阁选好了我的星座，点开填你的生日/星座，测测咱俩的星盘契合度 ✨ ${url}`, $('btn-invite-conmatch'));
+    showAppToast('已复制专属邀请链接，快发给 TA 吧', false);
   }
 
   function applyInviteFromURL() {
@@ -2197,6 +2217,10 @@
     } else if (state.currentTarot) {
       chatProfile = {
         user_name: state.currentTarot.name || '',
+      };
+    } else if (state.currentDream) {
+      chatProfile = {
+        user_name: state.currentDream.name || '',
       };
     }
 
@@ -2504,10 +2528,22 @@
     if (state.currentDivination) {
       return `周易起卦_${sanitizeFilePart(state.currentDivination.main_hex.name)}_${typeLabel}_${ts}.png`;
     }
+    if (type === 'answer' && state.currentAnswer) {
+      return `答案之书_第${state.currentAnswer.no}页_${ts}.png`;
+    }
+    if (type === 'blindbox' && state.currentBlindBox) {
+      return `今日好运盲盒_${sanitizeFilePart(state.currentBlindBox.keyword)}_${ts}.png`;
+    }
+    if (state.currentDream) {
+      return `周公解梦_${sanitizeFilePart(state.currentDream.name || '有缘人')}_${typeLabel}_${ts}.png`;
+    }
     if (state.currentLot) {
       return `观星灵签_${sanitizeFilePart(state.currentLot.title)}_${typeLabel}_${ts}.png`;
     }
-    return `有缘人_未知_未知生日_${typeLabel}_${ts}.png`;
+    if (state.currentAnswer) {
+      return `答案之书_第${state.currentAnswer.no}页_${typeLabel}_${ts}.png`;
+    }
+    return `观星阁_${typeLabel}_${ts}.png`;
   }
 
   let currentShareType = 'personal';
@@ -2606,6 +2642,28 @@
         title: `${d.main_hex.name} 之 ${d.changed_hex.name}`,
         line1: `所问：${d.question.slice(0, 26)}`,
         line2: `${d.moving_line_str}  ·  体${d.ti_gua} × 用${d.yong_gua}  ·  ${d.tendency}`,
+      };
+    }
+    if (state.currentDream) {
+      const dr = state.currentDream;
+      return {
+        banner: '观 星 阁 · 周 公 解 梦 破 译 长 卷',
+        stampTop: '解',
+        stampBot: '梦',
+        title: `${dr.name || '有缘人'} · 梦境破译报告`,
+        line1: `醒来情绪：${dr.mood || '奇幻难忘'}`,
+        line2: `梦境：${(dr.content || '').slice(0, 26)}`,
+      };
+    }
+    if (state.currentAnswer && state.mode === 'answer') {
+      const a = state.currentAnswer;
+      return {
+        banner: '观 星 阁 · 答 案 之 书 深 解 长 卷',
+        stampTop: '神',
+        stampBot: '谕',
+        title: `第 ${a.no} 页 · ${a.tone || '神谕'}`,
+        line1: `神谕：${(a.answer || '').slice(0, 26)}`,
+        line2: `所问：${(a.question || '').slice(0, 26)}`,
       };
     }
     if (state.currentLot) {

@@ -513,7 +513,10 @@
           currentList = data.records || [];
           const total = data.total || 0;
           totalPages = Math.max(1, Math.ceil(total / pageSize));
-          if (curPage > totalPages) curPage = totalPages;
+          if (curPage > totalPages) {
+            curPage = totalPages;
+            return loadDashboard(curPage);
+          }
           renderTable(currentList, total);
           updatePager();
         } catch (_) {}
@@ -876,7 +879,10 @@
         accList = data.logs || [];
         const total = data.total || 0;
         accTotalPages = Math.max(1, Math.ceil(total / pageSize));
-        if (accPage > accTotalPages) accPage = accTotalPages;
+        if (accPage > accTotalPages) {
+          accPage = accTotalPages;
+          return loadAccessLogs(accPage);
+        }
         $('acc-pg-info').textContent = `${accPage} / ${accTotalPages}`;
         $('acc-pg-first').disabled = accPage <= 1;
         $('acc-pg-prev').disabled = accPage <= 1;
