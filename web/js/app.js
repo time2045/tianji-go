@@ -622,24 +622,35 @@
       });
     }
 
-    // 塔罗亲手抽牌 3D 翻牌交互
+    // 塔罗亲手抽牌 3D 翻牌交互（再次点击已选牌可翻回取消，自由换选）
+    function syncTarotPickUI() {
+      const romanOrder = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
+      document.querySelectorAll('#tarot-pick-stage .tarot-back-card').forEach((c) => {
+        const pos = state.tarotPicked.indexOf(c.dataset.idx);
+        const isPicked = pos !== -1;
+        c.classList.toggle('picked', isPicked);
+        const flippedEl = c.querySelector('.tb-flipped');
+        if (flippedEl) flippedEl.textContent = isPicked ? romanOrder[pos] : '✦';
+      });
+      $('t-picked-count').textContent = String(state.tarotPicked.length);
+    }
+
     document.querySelectorAll('#tarot-pick-stage .tarot-back-card').forEach((card) => {
       card.addEventListener('click', () => {
         if (state.streaming) return;
         const idx = card.dataset.idx;
-        if (state.tarotPicked.includes(idx)) return;
+        const existPos = state.tarotPicked.indexOf(idx);
+        if (existPos !== -1) {
+          state.tarotPicked.splice(existPos, 1);
+          syncTarotPickUI();
+          return;
+        }
         if (state.tarotPicked.length >= 3) {
-          resetTarotPickStage();
+          showAppToast('已选满 3 张，点击已选牌可取消重选', false);
+          return;
         }
         state.tarotPicked.push(idx);
-        const romanOrder = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
-        const flippedEl = card.querySelector('.tb-flipped');
-        if (flippedEl) flippedEl.textContent = romanOrder[state.tarotPicked.length - 1] || '✦';
-        card.classList.add('picked');
-        $('t-picked-count').textContent = String(state.tarotPicked.length);
-        if (state.tarotPicked.length === 3) {
-          setTimeout(() => runTarotDraw(true), 420);
-        }
+        syncTarotPickUI();
       });
     });
 
@@ -1450,32 +1461,33 @@
     document.querySelectorAll('#tarot-pick-stage .tarot-back-card').forEach((c) => c.classList.remove('picked'));
   }
 
-  async function runTarotDraw(fromHandPick = false) {
+  async function runTarotDraw() {
     if (state.streaming) return;
     const q = $('t-question').value.trim();
     if (q.length < 2) {
-      if (fromHandPick) resetTarotPickStage();
       warnInput('t-question', '请输入占卜问题');
       return;
     }
     state.streaming = true;
     $('btn-tarot-submit').disabled = true;
-    if (!fromHandPick) {
-      resetTarotPickStage();
+    // 若用户未选满 3 张，自动依次翻开剩余牌背补足 3 张；已亲手选满 3 张则直接保留用户的选择开解
+    if (state.tarotPicked.length < 3) {
       const cards = Array.from(document.querySelectorAll('#tarot-pick-stage .tarot-back-card'));
-      const picks = [1, 3, 5];
       const romanOrder = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
-      for (let i = 0; i < picks.length; i++) {
-        if (cards[picks[i]]) {
-          const flippedEl = cards[picks[i]].querySelector('.tb-flipped');
-          if (flippedEl) flippedEl.textContent = romanOrder[i];
-          cards[picks[i]].classList.add('picked');
-          state.tarotPicked.push(String(picks[i]));
-          $('t-picked-count').textContent = String(i + 1);
+      const candidates = ['1', '3', '5', '0', '2', '4', '6'].filter((id) => !state.tarotPicked.includes(id));
+      while (state.tarotPicked.length < 3 && candidates.length) {
+        const nextId = candidates.shift();
+        state.tarotPicked.push(nextId);
+        const cardEl = cards.find((c) => c.dataset.idx === nextId);
+        if (cardEl) {
+          const flippedEl = cardEl.querySelector('.tb-flipped');
+          if (flippedEl) flippedEl.textContent = romanOrder[state.tarotPicked.length - 1] || '✦';
+          cardEl.classList.add('picked');
         }
+        $('t-picked-count').textContent = String(state.tarotPicked.length);
         await new Promise((r) => setTimeout(r, 170));
       }
-      await new Promise((r) => setTimeout(r, 260));
+      await new Promise((r) => setTimeout(r, 240));
     }
     const payload = {
       category: getPillValue('t-cat-group'),
