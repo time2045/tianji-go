@@ -418,10 +418,13 @@ body {
 
 /* 模式切换 Tab */
 .mode-tabs {
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
   padding: 4px;
   border-radius: 999px;
-  background: rgba(18, 20, 29, 0.9);
+  background: rgba(18, 20, 29, 0.92);
   border: 1px solid var(--gold-dim);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
@@ -2018,12 +2021,13 @@ select option {
     line-height: 1.1;
   }
   .sub-tabs {
-    gap: 6px;
+    gap: 14px;
     margin-top: 10px;
+    padding: 0 4px;
   }
   .sub-tab {
-    padding: 6px 12px;
-    font-size: 12.5px;
+    padding: 7px 2px 9px;
+    font-size: 13px;
   }
   .tarot-pick-stage {
     gap: 6px;
@@ -2274,34 +2278,50 @@ select option {
   cursor: pointer;
 }
 
-/* 二级子玩法胶囊导航 */
+/* 二级子玩法切换栏（极简文字 + 底部鎏金短光条，独立居中一行，彻底告别胶囊套娃） */
 .sub-tabs {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 24px;
+  width: 100%;
+  max-width: 520px;
+  margin: 14px auto 0;
+  padding: 0 8px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.14);
 }
 .sub-tab {
-  border: 1px solid rgba(212, 175, 55, 0.24);
-  background: rgba(18, 20, 29, 0.72);
+  position: relative;
+  border: none;
+  background: transparent;
   color: var(--text-sub);
-  padding: 6px 16px;
-  border-radius: 999px;
-  font-size: 13px;
+  padding: 8px 4px 10px;
+  border-radius: 0;
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
-  transition: background 0.2s, color 0.2s, border-color 0.2s;
+  white-space: nowrap;
+  transition: color 0.2s ease;
 }
 .sub-tab:hover {
   color: var(--gold-bright);
-  border-color: rgba(212, 175, 55, 0.5);
 }
 .sub-tab.active {
-  background: linear-gradient(135deg, rgba(212, 175, 55, 0.28), rgba(184, 50, 38, 0.18));
-  border-color: var(--gold);
   color: var(--gold-bright);
-  font-weight: 600;
+  font-weight: 700;
+}
+.sub-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -1px;
+  transform: translateX(-50%);
+  width: 26px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #c99b3b, #fff0bf, #c99b3b);
+  box-shadow: 0 0 8px rgba(245, 225, 164, 0.55);
 }
 
 /* 仪式感短时触发舞台（不常驻循环，避免移动端闪烁） */
@@ -2761,12 +2781,13 @@ select option {
     font-size: 16px;
   }
   .sub-tabs {
-    gap: 6px;
+    gap: 14px;
     margin-top: 10px;
+    padding: 0 4px;
   }
   .sub-tab {
-    padding: 6px 12px;
-    font-size: 12.5px;
+    padding: 7px 2px 9px;
+    font-size: 13px;
   }
   .tarot-grid {
     gap: 8px;
