@@ -36,14 +36,16 @@ func (sr *statusRecorder) Unwrap() http.ResponseWriter {
 
 // accessLogger 有界异步访问日志器：主流程绝对零阻塞，后台单协程微攒批写入
 type accessLogger struct {
-	st *store.Store
-	ch chan store.AccessLog
+	st         *store.Store
+	resolveGeo func(ip string) string
+	ch         chan store.AccessLog
 }
 
-func newAccessLogger(st *store.Store) *accessLogger {
+func newAccessLogger(st *store.Store, resolveGeo func(ip string) string) *accessLogger {
 	al := &accessLogger{
-		st: st,
-		ch: make(chan store.AccessLog, 1024),
+		st:         st,
+		resolveGeo: resolveGeo,
+		ch:         make(chan store.AccessLog, 1024),
 	}
 	if st != nil {
 		go al.worker()
@@ -73,6 +75,16 @@ func (al *accessLogger) worker() {
 	flush := func() {
 		if len(buf) == 0 {
 			return
+		}
+		// 在后台异步协程内补全空归属地（自带内存缓存，绝不卡主流程）
+		if al.resolveGeo != nil {
+			for i := range buf {
+				if buf[i].IPLocation == "" || len(buf[i].IPLocation) <= 2 {
+					if loc := al.resolveGeo(buf[i].IP); loc != "" {
+						buf[i].IPLocation = loc
+					}
+				}
+			}
 		}
 		_ = al.st.BatchInsertAccessLogs(buf)
 		buf = buf[:0]

@@ -50,17 +50,18 @@ type Server struct {
 }
 
 func New(cfg *config.Config, st *store.Store, staticFS fs.FS) *Server {
-	return &Server{
+	srv := &Server{
 		cfg:       cfg,
 		llmClient: llm.NewClient(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel, cfg.LLMProxy),
 		store:     st,
 		staticFS:  staticFS,
 		limiter:   NewRateLimiter(cfg.RateLimitPerMin, cfg.RateLimitPerDay),
-		accessLog: newAccessLogger(st),
 		sessions:  make(map[string]time.Time),
 		attempts:  make(map[string]*loginAttempt),
 		geoCache:  make(map[string]string),
 	}
+	srv.accessLog = newAccessLogger(st, srv.lookupIPLocation)
+	return srv
 }
 
 func (s *Server) Routes() http.Handler {
@@ -183,51 +184,10 @@ func (s *Server) resolveIPLocationAsync(recID int64, ip string) {
 	if s.store == nil || recID <= 0 || ip == "" {
 		return
 	}
-	parsed := net.ParseIP(ip)
-	if parsed != nil && (parsed.IsLoopback() || parsed.IsPrivate() || parsed.IsLinkLocalUnicast()) {
-		_ = s.store.UpdateIPLocation(recID, "本地 / 局域网")
-		return
-	}
-
-	s.geoMu.RLock()
-	cached, ok := s.geoCache[ip]
-	s.geoMu.RUnlock()
-	if ok {
-		_ = s.store.UpdateIPLocation(recID, cached)
-		return
-	}
-
 	go func() {
-		client := &http.Client{Timeout: 3 * time.Second}
-		resp, err := client.Get("http://ip-api.com/json/" + ip + "?lang=zh-CN&fields=status,country,regionName,city")
-		if err != nil {
-			return
+		if loc := s.lookupIPLocation(ip); loc != "" {
+			_ = s.store.UpdateIPLocation(recID, loc)
 		}
-		defer resp.Body.Close()
-		var geo struct {
-			Status     string `json:"status"`
-			Country    string `json:"country"`
-			RegionName string `json:"regionName"`
-			City       string `json:"city"`
-		}
-		if json.NewDecoder(resp.Body).Decode(&geo) != nil || geo.Status != "success" {
-			return
-		}
-		parts := make([]string, 0, 3)
-		for _, p := range []string{geo.Country, geo.RegionName, geo.City} {
-			p = strings.TrimSpace(p)
-			if p != "" && (len(parts) == 0 || parts[len(parts)-1] != p) {
-				parts = append(parts, p)
-			}
-		}
-		loc := strings.Join(parts, " · ")
-		if loc == "" {
-			return
-		}
-		s.geoMu.Lock()
-		s.geoCache[ip] = loc
-		s.geoMu.Unlock()
-		_ = s.store.UpdateIPLocation(recID, loc)
 	}()
 }
 
