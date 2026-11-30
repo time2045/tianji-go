@@ -146,7 +146,9 @@ func openPostgres(dsn string) (*Store, error) {
 		_, _ = db.Exec(fmt.Sprintf(`ALTER TABLE records ADD COLUMN IF NOT EXISTS %s %s`, col.name, col.def))
 	}
 	_, _ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_records_visitor ON records(visitor_id)`)
-	return &Store{db: db, isPostgres: true, label: "PostgreSQL (云端持久化)"}, nil
+	st := &Store{db: db, isPostgres: true, label: "PostgreSQL (云端持久化)"}
+	_ = st.initAccessLogSchema()
+	return st, nil
 }
 
 func openSQLite(dbPath string) (*Store, error) {
@@ -192,7 +194,9 @@ func openSQLite(dbPath string) (*Store, error) {
 		_, _ = db.Exec(fmt.Sprintf(`ALTER TABLE records ADD COLUMN %s %s`, col.name, col.def))
 	}
 	_, _ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_records_visitor ON records(visitor_id)`)
-	return &Store{db: db, isPostgres: false, label: "SQLite (" + dbPath + ")"}, nil
+	st := &Store{db: db, isPostgres: false, label: "SQLite (" + dbPath + ")"}
+	_ = st.initAccessLogSchema()
+	return st, nil
 }
 
 func (s *Store) DriverLabel() string {

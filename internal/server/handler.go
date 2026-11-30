@@ -39,6 +39,7 @@ type Server struct {
 	store     *store.Store
 	staticFS  fs.FS
 	limiter   *RateLimiter
+	accessLog *accessLogger
 
 	authMu   sync.RWMutex
 	sessions map[string]time.Time // token -> expireAt
@@ -55,6 +56,7 @@ func New(cfg *config.Config, st *store.Store, staticFS fs.FS) *Server {
 		store:     st,
 		staticFS:  staticFS,
 		limiter:   NewRateLimiter(cfg.RateLimitPerMin, cfg.RateLimitPerDay),
+		accessLog: newAccessLogger(st),
 		sessions:  make(map[string]time.Time),
 		attempts:  make(map[string]*loginAttempt),
 		geoCache:  make(map[string]string),
@@ -89,11 +91,13 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("/api/admin/records/batch-delete", s.handleAdminBatchDelete)
 	mux.HandleFunc("/api/admin/records/", s.handleAdminRecordDelete)
 	mux.HandleFunc("/api/admin/export", s.handleAdminExport)
+	mux.HandleFunc("/api/admin/access-logs", s.handleAdminAccessLogs)
+	mux.HandleFunc("/api/admin/access-logs/batch-delete", s.handleAdminAccessLogsBatchDelete)
 	mux.HandleFunc("/favicon.ico", s.handleFavicon)
 
 	fileServer := http.FileServer(http.FS(s.staticFS))
 	mux.Handle("/", fileServer)
-	return withCORS(mux)
+	return withCORS(s.withAccessLog(mux))
 }
 
 func withCORS(next http.Handler) http.Handler {

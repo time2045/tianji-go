@@ -139,6 +139,35 @@
       border-color: rgba(240, 106, 90, 0.65);
       color: #f48577;
     }
+    .admin-view-tabs {
+      display: flex;
+      gap: 20px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid rgba(212, 175, 55, 0.16);
+    }
+    .admin-vtab {
+      position: relative;
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 15px;
+      font-weight: 500;
+      padding: 8px 4px 11px;
+      cursor: pointer;
+    }
+    .admin-vtab:hover, .admin-vtab.active { color: var(--gold-bright); font-weight: 700; }
+    .admin-vtab.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2.5px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #c99b3b, #fff0bf, #c99b3b);
+    }
+    .badge-probe { background: rgba(240, 160, 60, 0.16); color: #f6b963; }
+    .badge-human { background: rgba(82, 209, 160, 0.15); color: #52d1a0; }
     @media (max-width: 960px) {
       .stats-grid { grid-template-columns: repeat(3, 1fr); }
     }
@@ -178,6 +207,12 @@
         </div>
       </div>
 
+      <div class="admin-view-tabs">
+        <button type="button" class="admin-vtab active" data-view="records">✦ 测算业务记录</button>
+        <button type="button" class="admin-vtab" data-view="access">◈ 访问请求日志（异步）</button>
+      </div>
+
+      <div id="view-records">
       <div class="stats-grid" id="stats-grid"></div>
 
       <section class="card">
@@ -251,6 +286,59 @@
           </div>
         </div>
       </section>
+      </div>
+
+      <!-- 访问请求日志视图 -->
+      <div id="view-access" class="hidden">
+        <div class="stats-grid" id="acc-stats-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));"></div>
+        <section class="card">
+          <div class="filter-bar">
+            <select id="acc-filter-bot">
+              <option value="all">全部请求（含探针）</option>
+              <option value="human">仅真实用户</option>
+              <option value="bot">仅探针 / 定时脚本</option>
+            </select>
+            <select id="acc-filter-pagesize" style="width:110px;">
+              <option value="20">20 条/页</option>
+              <option value="50">50 条/页</option>
+              <option value="100">100 条/页</option>
+            </select>
+            <input type="text" id="acc-filter-kw" placeholder="搜索路径、IP、归属地、渠道、浏览器、UA..." />
+            <button type="button" id="acc-btn-search" class="btn-outline">查询 / 刷新</button>
+            <button type="button" id="acc-btn-batch-del" class="btn-outline btn-danger-outline hidden">批量删除 (0)</button>
+          </div>
+
+          <div class="md-table-wrap">
+            <table class="rec-table">
+              <thead>
+                <tr>
+                  <th style="width:36px;text-align:center;"><input type="checkbox" id="acc-chk-all" class="rec-chk" aria-label="全选访问日志" /></th>
+                  <th>ID</th>
+                  <th>时间</th>
+                  <th>性质</th>
+                  <th>请求路径</th>
+                  <th>状态 / 耗时</th>
+                  <th>IP / 归属地 / 渠道</th>
+                  <th>设备 / 访客</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="acc-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="pager">
+            <span id="acc-total" class="muted-note"></span>
+            <div class="pager-btns">
+              <button type="button" id="acc-pg-first" class="btn-mini-export">首页</button>
+              <button type="button" id="acc-pg-prev" class="btn-mini-export">上一页</button>
+              <span id="acc-pg-info" class="muted-note" style="padding:0 6px;">1 / 1</span>
+              <button type="button" id="acc-pg-next" class="btn-mini-export">下一页</button>
+              <button type="button" id="acc-pg-last" class="btn-mini-export">末页</button>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 
@@ -644,6 +732,153 @@
 
       $('btn-close-detail').addEventListener('click', () => $('detail-modal').classList.add('hidden'));
       $('detail-backdrop').addEventListener('click', () => $('detail-modal').classList.add('hidden'));
+
+      // --- 访问请求日志视图逻辑 ---
+      let accList = [];
+      let accSelected = new Set();
+      let accPage = 1;
+      let accTotalPages = 1;
+
+      function updateAccBatchUI() {
+        const cnt = accSelected.size;
+        const btn = $('acc-btn-batch-del');
+        btn.textContent = `批量删除 (${cnt})`;
+        btn.classList.toggle('hidden', cnt === 0);
+        const allChk = $('acc-chk-all');
+        if (allChk) allChk.checked = accList.length > 0 && accList.every((x) => accSelected.has(x.id));
+      }
+
+      async function loadAccessLogs(page) {
+        if (typeof page === 'number') accPage = page;
+        const botMode = $('acc-filter-bot').value;
+        const pageSize = parseInt($('acc-filter-pagesize').value, 10) || 20;
+        const kw = $('acc-filter-kw').value.trim();
+        const data = await apiFetch(`/api/admin/access-logs?bot_mode=${encodeURIComponent(botMode)}&keyword=${encodeURIComponent(kw)}&page=${accPage}&page_size=${pageSize}`);
+        if (!data) return;
+        const st = data.stats || {};
+        $('acc-stats-grid').innerHTML = `
+          <div class="stat-card"><div class="stat-k">累计访问日志</div><div class="stat-v">${st.total_count || 0}</div></div>
+          <div class="stat-card"><div class="stat-k">今日真实请求</div><div class="stat-v">${st.today_human_count || 0}</div></div>
+          <div class="stat-card"><div class="stat-k">今日探针 / 定时保活</div><div class="stat-v">${st.today_bot_count || 0}</div></div>
+          <div class="stat-card"><div class="stat-k">今日平均耗时</div><div class="stat-v">${st.avg_duration_ms || 0}ms</div></div>
+        `;
+        accList = data.logs || [];
+        const total = data.total || 0;
+        accTotalPages = Math.max(1, Math.ceil(total / pageSize));
+        if (accPage > accTotalPages) accPage = accTotalPages;
+        $('acc-pg-info').textContent = `${accPage} / ${accTotalPages}`;
+        $('acc-pg-first').disabled = accPage <= 1;
+        $('acc-pg-prev').disabled = accPage <= 1;
+        $('acc-pg-next').disabled = accPage >= accTotalPages;
+        $('acc-pg-last').disabled = accPage >= accTotalPages;
+
+        accSelected.clear();
+        updateAccBatchUI();
+        $('acc-total').textContent = `本页 ${accList.length} 条 · 共匹配 ${total} 条日志`;
+        if (!accList.length) {
+          $('acc-tbody').innerHTML = '<tr><td colspan="9" style="text-align:center;color:#706a5f;padding:24px;">暂无访问请求日志</td></tr>';
+          return;
+        }
+        $('acc-tbody').innerHTML = accList.map((r, idx) => {
+          const isBot = r.is_bot === 1;
+          const badge = isBot
+            ? `<span class="type-badge badge-probe">${esc(r.bot_label || '探针')}</span>`
+            : `<span class="type-badge badge-human">真实用户</span>`;
+          const fullPath = r.query ? `${r.path}?${r.query}` : r.path;
+          const statusCls = r.status_code >= 400 ? 'status-err' : 'status-ok';
+          return `
+          <tr>
+            <td style="text-align:center;"><input type="checkbox" class="rec-chk acc-row-chk" data-id="${r.id}" /></td>
+            <td>#${r.id}</td>
+            <td style="white-space:nowrap;">${esc(r.created_at)}</td>
+            <td>${badge}</td>
+            <td style="max-width:240px;word-break:break-all;"><strong style="color:#f5e1a4;">${esc(r.method)}</strong> ${esc(fullPath)}</td>
+            <td style="white-space:nowrap;"><span class="${statusCls}">${r.status_code}</span> · ${r.duration_ms}ms</td>
+            <td style="white-space:nowrap;">${esc(r.ip)}${r.ip_location ? `<span class="sub-line">${esc(r.ip_location)}</span>` : ''}${r.source ? `<span class="sub-line" style="color:#d4af37;">渠道: ${esc(r.source)}</span>` : ''}</td>
+            <td style="white-space:nowrap;">${esc(r.browser)}${r.visitor_id ? `<span class="sub-line">${esc(r.visitor_id.slice(0, 14))}</span>` : ''}</td>
+            <td style="white-space:nowrap;"><button type="button" class="btn-mini-export" data-idx="${idx}" data-act="acc-view">详情</button></td>
+          </tr>`;
+        }).join('');
+
+        $('acc-tbody').querySelectorAll('.acc-row-chk').forEach((chk) => {
+          chk.addEventListener('change', () => {
+            const id = parseInt(chk.dataset.id, 10);
+            const tr = chk.closest('tr');
+            if (chk.checked) {
+              accSelected.add(id);
+              if (tr) tr.classList.add('is-selected');
+            } else {
+              accSelected.delete(id);
+              if (tr) tr.classList.remove('is-selected');
+            }
+            updateAccBatchUI();
+          });
+        });
+
+        $('acc-tbody').querySelectorAll('button[data-act="acc-view"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const r = accList[parseInt(btn.dataset.idx, 10)];
+            if (!r) return;
+            $('detail-title').textContent = `访问日志 #${r.id} · ${r.is_bot ? (r.bot_label || '探针') : '真实用户'}`;
+            $('detail-body').innerHTML = `
+              <div class="metric-k">请求路径与耗时</div>
+              <div class="detail-pre">${esc(r.method)} ${esc(r.path)}${r.query ? '?' + esc(r.query) : ''}\n状态码: ${r.status_code} | 耗时: ${r.duration_ms}ms | 时间: ${esc(r.created_at)}</div>
+              <div class="metric-k">网络与来源</div>
+              <div class="detail-pre">IP: ${esc(r.ip)} (${esc(r.ip_location || '—')})\n渠道: ${esc(r.source || '自然流量')} | 访客ID: ${esc(r.visitor_id || '—')}\nReferer: ${esc(r.referer || '直接访问')}</div>
+              <div class="metric-k">User-Agent</div>
+              <div class="detail-pre">${esc(r.user_agent || '（空）')}</div>
+            `;
+            $('detail-modal').classList.remove('hidden');
+          });
+        });
+      }
+
+      document.querySelectorAll('.admin-vtab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.admin-vtab').forEach((t) => t.classList.remove('active'));
+          tab.classList.add('active');
+          const v = tab.dataset.view;
+          $('view-records').classList.toggle('hidden', v !== 'records');
+          $('view-access').classList.toggle('hidden', v !== 'access');
+          if (v === 'access') loadAccessLogs(1);
+        });
+      });
+
+      $('acc-btn-search').addEventListener('click', () => loadAccessLogs(1));
+      $('acc-filter-bot').addEventListener('change', () => loadAccessLogs(1));
+      $('acc-filter-pagesize').addEventListener('change', () => loadAccessLogs(1));
+      $('acc-filter-kw').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadAccessLogs(1); });
+      $('acc-pg-first').addEventListener('click', () => loadAccessLogs(1));
+      $('acc-pg-prev').addEventListener('click', () => { if (accPage > 1) loadAccessLogs(accPage - 1); });
+      $('acc-pg-next').addEventListener('click', () => { if (accPage < accTotalPages) loadAccessLogs(accPage + 1); });
+      $('acc-pg-last').addEventListener('click', () => loadAccessLogs(accTotalPages));
+      $('acc-chk-all').addEventListener('change', (e) => {
+        const checked = e.target.checked;
+        accSelected.clear();
+        $('acc-tbody').querySelectorAll('.acc-row-chk').forEach((chk) => {
+          chk.checked = checked;
+          const id = parseInt(chk.dataset.id, 10);
+          const tr = chk.closest('tr');
+          if (checked) {
+            accSelected.add(id);
+            if (tr) tr.classList.add('is-selected');
+          } else if (tr) tr.classList.remove('is-selected');
+        });
+        updateAccBatchUI();
+      });
+      $('acc-btn-batch-del').addEventListener('click', () => {
+        const ids = Array.from(accSelected);
+        if (!ids.length) return;
+        showConfirm('批量删除访问日志', `确定要删除已选中的 ${ids.length} 条访问日志吗？`, async () => {
+          const res = await apiFetch('/api/admin/access-logs/batch-delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids }),
+          });
+          showToast(`已删除 ${(res && res.deleted) || ids.length} 条访问日志`);
+          await loadAccessLogs();
+        });
+      });
 
       if (getToken()) loadDashboard(1);
     })();
