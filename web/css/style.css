@@ -2770,6 +2770,59 @@ select option {
   word-break: break-word;
 }
 
+/* 用户满意度反馈条 */
+.feedback-bar {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(212, 175, 55, 0.05);
+  border: 1px dashed rgba(212, 175, 55, 0.24);
+}
+.fb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.fb-label {
+  font-size: 13px;
+  color: var(--text-sub);
+}
+.fb-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fb-btn {
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  background: rgba(18, 20, 29, 0.72);
+  color: var(--gold-bright);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.fb-btn:hover, .fb-btn.active {
+  background: rgba(212, 175, 55, 0.22);
+  border-color: var(--gold);
+}
+.fb-note-wrap {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.fb-note-wrap input {
+  flex: 1;
+  min-width: 0;
+}
+.fb-done-tip {
+  font-size: 13px;
+  color: #52d1a0;
+  text-align: center;
+}
+
 @media (max-width: 720px) {
   .form-grid, .hepan-columns, .wuxing-panel, .hepan-metrics, .daily-grid, .bb-grid {
     grid-template-columns: minmax(0, 1fr);

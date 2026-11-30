@@ -9,17 +9,20 @@ import (
 
 // Config 应用运行配置
 type Config struct {
-	Port            string
-	LLMBaseURL      string
-	LLMAPIKey       string
-	LLMModel        string
-	LLMProxy        string
-	DatabaseURL     string
-	DBPath          string
-	AdminUsername   string
-	AdminPassword   string
-	RateLimitPerMin int
-	RateLimitPerDay int
+	Port               string
+	LLMBaseURL         string
+	LLMAPIKey          string
+	LLMModel           string
+	LLMProxy           string
+	LLMFallbackBaseURL string
+	LLMFallbackAPIKey  string
+	LLMFallbackModel   string
+	DatabaseURL        string
+	DBPath             string
+	AdminUsername      string
+	AdminPassword      string
+	RateLimitPerMin    int
+	RateLimitPerDay    int
 }
 
 // Load 优先加载环境变量，同时兼容读取当前目录的 .env 文件
@@ -60,18 +63,31 @@ func Load() *Config {
 	ratePerMin := parseEnvInt("RATE_LIMIT_PER_MIN", 5)
 	ratePerDay := parseEnvInt("RATE_LIMIT_PER_DAY", 30)
 
+	fbBaseURL := strings.TrimRight(strings.TrimSpace(os.Getenv("LLM_FALLBACK_BASE_URL")), "/")
+	fbAPIKey := strings.TrimSpace(os.Getenv("LLM_FALLBACK_API_KEY"))
+	fbModel := strings.TrimSpace(os.Getenv("LLM_FALLBACK_MODEL"))
+	if fbBaseURL == "" {
+		fbBaseURL = baseURL
+	}
+	if fbModel == "" {
+		fbModel = model
+	}
+
 	return &Config{
-		Port:            port,
-		LLMBaseURL:      baseURL,
-		LLMAPIKey:       strings.TrimSpace(os.Getenv("LLM_API_KEY")),
-		LLMModel:        model,
-		LLMProxy:        strings.TrimSpace(os.Getenv("LLM_PROXY")),
-		DatabaseURL:     strings.TrimSpace(os.Getenv("DATABASE_URL")),
-		DBPath:          dbPath,
-		AdminUsername:   adminUser,
-		AdminPassword:   adminPwd,
-		RateLimitPerMin: ratePerMin,
-		RateLimitPerDay: ratePerDay,
+		Port:               port,
+		LLMBaseURL:         baseURL,
+		LLMAPIKey:          strings.TrimSpace(os.Getenv("LLM_API_KEY")),
+		LLMModel:           model,
+		LLMProxy:           strings.TrimSpace(os.Getenv("LLM_PROXY")),
+		LLMFallbackBaseURL: fbBaseURL,
+		LLMFallbackAPIKey:  fbAPIKey,
+		LLMFallbackModel:   fbModel,
+		DatabaseURL:        strings.TrimSpace(os.Getenv("DATABASE_URL")),
+		DBPath:             dbPath,
+		AdminUsername:      adminUser,
+		AdminPassword:      adminPwd,
+		RateLimitPerMin:    ratePerMin,
+		RateLimitPerDay:    ratePerDay,
 	}
 }
 

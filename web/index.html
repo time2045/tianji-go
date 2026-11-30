@@ -8,6 +8,9 @@
   <meta property="og:title" content="观星阁 · 五行算命大师" />
   <meta property="og:description" content="精准四柱排盘 × 东方命理美学，免费测八字、缘分合盘、周易起卦与今日运势。" />
   <meta name="apple-mobile-web-app-title" content="观星阁" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="shortcut icon" href="/favicon.svg" />
   <title>观星阁 · 五行算命大师 | 精准八字精批与缘分合盘</title>
@@ -916,6 +919,23 @@
         </details>
 
         <div id="ai-output" class="markdown-body"></div>
+
+        <!-- 用户满意度轻反馈条（测算完成后自动亮出） -->
+        <div id="feedback-bar" class="feedback-bar hidden">
+          <div class="fb-row">
+            <span class="fb-label">本次解读觉得准吗？</span>
+            <div class="fb-btns">
+              <button type="button" class="fb-btn" data-score="1">👍 超准</button>
+              <button type="button" class="fb-btn" data-score="2">🤔 还可以</button>
+              <button type="button" class="fb-btn" data-score="3">💬 提建议</button>
+            </div>
+          </div>
+          <div id="fb-note-wrap" class="fb-note-wrap hidden">
+            <input type="text" id="fb-note-input" placeholder="告诉我们哪里可以更准或想增加什么玩法..." maxlength="150" />
+            <button type="button" id="btn-fb-submit" class="btn-mini-export">提交反馈</button>
+          </div>
+          <div id="fb-done-tip" class="fb-done-tip hidden">✦ 感谢你的反馈，观星阁会越磨越准！</div>
+        </div>
 
         <!-- 未配置 API Key 时的优雅引导 -->
         <div id="llm-config-guide" class="config-guide hidden">

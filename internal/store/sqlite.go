@@ -45,6 +45,8 @@ type Record struct {
 	UserAgent     string `json:"user_agent"`
 	Referer       string `json:"referer"`
 	AcceptLang    string `json:"accept_lang"`
+	FeedbackScore int    `json:"feedback_score"` // 0=未评价 1=超准 2=还可以 3=建议
+	FeedbackNote  string `json:"feedback_note"`
 }
 
 // QueryFilter 后台多维筛选与分页条件
@@ -56,6 +58,19 @@ type QueryFilter struct {
 	Offset     int
 }
 
+// DailyPoint 单日趋势点
+type DailyPoint struct {
+	Date     string `json:"date"`     // MM-DD
+	Readings int    `json:"readings"` // 当日测算/追问次数
+	PV       int    `json:"pv"`       // 当日页面访问量
+}
+
+// SourceStat 推广渠道统计
+type SourceStat struct {
+	Source string `json:"source"`
+	Count  int    `json:"count"`
+}
+
 // Stats 后台总览运营统计
 type Stats struct {
 	TotalCount     int            `json:"total_count"`      // 测算/追问总次数（不含 pageview/export）
@@ -63,6 +78,12 @@ type Stats struct {
 	UniqueVisitors int            `json:"unique_visitors"`  // 独立访客数（优先按 visitor_id，兜底 IP）
 	TodayPV        int            `json:"today_pv"`         // 今日页面访问量
 	TotalExports   int            `json:"total_exports"`    // 累计导出长图/复制次数
+	AISuccessRate  int            `json:"ai_success_rate"`  // AI 成功率（0-100）
+	AvgAIMs        int64          `json:"avg_ai_ms"`        // AI 平均耗时(ms)
+	FeedbackGood   int            `json:"feedback_good"`    // 超准/好评数
+	FeedbackTotal  int            `json:"feedback_total"`   // 总评价数
+	DailyTrend     []DailyPoint   `json:"daily_trend"`      // 近 7 日趋势
+	TopSources     []SourceStat   `json:"top_sources"`      // 渠道排行 Top 5
 	ByType         map[string]int `json:"by_type"`
 }
 
@@ -101,6 +122,8 @@ var extraColumns = []struct {
 	{"visitor_id", "TEXT NOT NULL DEFAULT ''"},
 	{"screen_info", "TEXT NOT NULL DEFAULT ''"},
 	{"client_tz", "TEXT NOT NULL DEFAULT ''"},
+	{"feedback_score", "INTEGER NOT NULL DEFAULT 0"},
+	{"feedback_note", "TEXT NOT NULL DEFAULT ''"},
 }
 
 func openPostgres(dsn string) (*Store, error) {
@@ -289,6 +312,18 @@ func (s *Store) UpdateIPLocation(id int64, loc string) error {
 	return err
 }
 
+func (s *Store) UpdateFeedback(id int64, score int, note string) error {
+	if s == nil || s.db == nil || id <= 0 {
+		return nil
+	}
+	note = strings.TrimSpace(note)
+	if len([]rune(note)) > 200 {
+		note = string([]rune(note)[:200])
+	}
+	_, err := s.db.Exec(s.rebind(`UPDATE records SET feedback_score = ?, feedback_note = ? WHERE id = ?`), score, note, id)
+	return err
+}
+
 func (s *Store) DeleteRecord(id int64) error {
 	if s == nil || s.db == nil {
 		return nil
@@ -345,6 +380,67 @@ func (s *Store) GetStats() (*Stats, error) {
 			}
 		}
 	}
+
+	// AI 成功率与平均耗时
+	var aiTotal, aiOk int
+	var avgMs float64
+	_ = s.db.QueryRow(`SELECT COUNT(*) FROM records WHERE ai_status IN ('成功','失败','限流')`).Scan(&aiTotal)
+	_ = s.db.QueryRow(`SELECT COUNT(*) FROM records WHERE ai_status = '成功'`).Scan(&aiOk)
+	_ = s.db.QueryRow(`SELECT COALESCE(AVG(ai_duration_ms), 0) FROM records WHERE ai_status = '成功' AND ai_duration_ms > 0`).Scan(&avgMs)
+	if aiTotal > 0 {
+		st.AISuccessRate = (aiOk * 100) / aiTotal
+	} else {
+		st.AISuccessRate = 100
+	}
+	st.AvgAIMs = int64(avgMs)
+
+	// 用户满意度统计
+	_ = s.db.QueryRow(`SELECT COUNT(*) FROM records WHERE feedback_score > 0`).Scan(&st.FeedbackTotal)
+	_ = s.db.QueryRow(`SELECT COUNT(*) FROM records WHERE feedback_score IN (1, 2)`).Scan(&st.FeedbackGood)
+
+	// 近 7 日测算与访问趋势（合并为 1 条聚合 SQL，将云库往返从 14 次降至 1 次）
+	now := time.Now().In(cstLoc)
+	startDay := now.AddDate(0, 0, -6).Format("2006-01-02")
+	trendMap := make(map[string]DailyPoint, 7)
+	tRows, err := s.db.Query(s.rebind(`
+		SELECT SUBSTR(created_at, 1, 10) AS d,
+		       SUM(CASE WHEN record_type NOT IN ('pageview','export','copy') THEN 1 ELSE 0 END) AS r_cnt,
+		       SUM(CASE WHEN record_type = 'pageview' THEN 1 ELSE 0 END) AS p_cnt
+		FROM records
+		WHERE created_at >= ?
+		GROUP BY SUBSTR(created_at, 1, 10)
+	`), startDay)
+	if err == nil {
+		defer tRows.Close()
+		for tRows.Next() {
+			var day string
+			var rCnt, pCnt int
+			if tRows.Scan(&day, &rCnt, &pCnt) == nil {
+				trendMap[day] = DailyPoint{Readings: rCnt, PV: pCnt}
+			}
+		}
+	}
+	st.DailyTrend = make([]DailyPoint, 0, 7)
+	for i := 6; i >= 0; i-- {
+		d := now.AddDate(0, 0, -i)
+		key := d.Format("2006-01-02")
+		pt := trendMap[key]
+		pt.Date = d.Format("01-02")
+		st.DailyTrend = append(st.DailyTrend, pt)
+	}
+
+	// 推广渠道排行 Top 5
+	srcRows, err := s.db.Query(`SELECT CASE WHEN source = '' THEN '自然流量' ELSE source END AS src, COUNT(*) AS cnt FROM records WHERE record_type NOT IN ('pageview','export','copy') GROUP BY src ORDER BY cnt DESC LIMIT 5`)
+	if err == nil {
+		defer srcRows.Close()
+		for srcRows.Next() {
+			var ss SourceStat
+			if srcRows.Scan(&ss.Source, &ss.Count) == nil {
+				st.TopSources = append(st.TopSources, ss)
+			}
+		}
+	}
+
 	return st, nil
 }
 
@@ -409,7 +505,7 @@ func (s *Store) QueryRecords(f QueryFilter) ([]Record, int, error) {
 		summary, input_json, result_summary, ai_reply,
 		ai_model, ai_status, ai_duration_ms, ai_chars,
 		ip, ip_location, source, visitor_id, screen_info, client_tz,
-		browser, user_agent, referer, accept_lang
+		browser, user_agent, referer, accept_lang, feedback_score, feedback_note
 		FROM records` + where + ` ORDER BY id DESC LIMIT ? OFFSET ?`
 	qArgs := append(append([]any{}, args...), limit, offset)
 
@@ -428,7 +524,7 @@ func (s *Store) QueryRecords(f QueryFilter) ([]Record, int, error) {
 			&r.Summary, &r.InputJSON, &r.ResultSummary, &r.AIReply,
 			&r.AIModel, &r.AIStatus, &r.AIDurationMs, &r.AIChars,
 			&r.IP, &r.IPLocation, &r.Source, &r.VisitorID, &r.ScreenInfo, &r.ClientTZ,
-			&r.Browser, &r.UserAgent, &r.Referer, &r.AcceptLang,
+			&r.Browser, &r.UserAgent, &r.Referer, &r.AcceptLang, &r.FeedbackScore, &r.FeedbackNote,
 		); err != nil {
 			continue
 		}

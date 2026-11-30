@@ -202,3 +202,67 @@ func (c *Client) StreamChat(ctx context.Context, messages []Message, cb StreamCa
 	}
 	return nil
 }
+
+func isRetryableErr(err error) bool {
+	if err == nil || errors.Is(err, ErrNotConfigured) || errors.Is(err, context.Canceled) {
+		return false
+	}
+	low := strings.ToLower(err.Error())
+	for _, kw := range []string{"(503)", "(502)", "(504)", "(429)", "(500)", "service_busy", "overloaded", "timeout", "eof", "connection reset"} {
+		if strings.Contains(low, kw) {
+			return true
+		}
+	}
+	return false
+}
+
+// StreamChatWithFallback 自动静默重试一次，若仍失败且配置了备用模型则无缝切换容灾（仅在尚未吐出正文前触发，绝不拼接半截内容）
+func (c *Client) StreamChatWithFallback(ctx context.Context, fallback *Client, messages []Message, cb StreamCallbacks) (string, error) {
+	hasOutput := false
+	wrapCB := StreamCallbacks{
+		OnConnected: cb.OnConnected,
+		OnReasoning: func(delta string) error {
+			hasOutput = true
+			if cb.OnReasoning != nil {
+				return cb.OnReasoning(delta)
+			}
+			return nil
+		},
+		OnDelta: func(delta string) error {
+			hasOutput = true
+			if cb.OnDelta != nil {
+				return cb.OnDelta(delta)
+			}
+			return nil
+		},
+	}
+
+	err := c.StreamChat(ctx, messages, wrapCB)
+	if err == nil {
+		return c.model, nil
+	}
+
+	// 仅在尚未向用户输出任何内容且属于上游瞬时故障时静默重试一次
+	if !hasOutput && isRetryableErr(err) {
+		select {
+		case <-ctx.Done():
+			return c.model, ctx.Err()
+		case <-time.After(1100 * time.Millisecond):
+		}
+		err = c.StreamChat(ctx, messages, wrapCB)
+		if err == nil {
+			return c.model, nil
+		}
+	}
+
+	// 主模型依然失败且尚未吐出正文，尝试切换至备用容灾模型
+	if !hasOutput && fallback != nil && fallback.IsConfigured() && isRetryableErr(err) {
+		fbErr := fallback.StreamChat(ctx, messages, wrapCB)
+		if fbErr == nil {
+			return fallback.model + " (容灾)", nil
+		}
+		return fallback.model, fmt.Errorf("主模型(%v)及备用模型(%v)均不可用", err, fbErr)
+	}
+
+	return c.model, err
+}

@@ -119,6 +119,7 @@
     timerId: null,
     startedAt: 0,
     shareQRImg: null,
+    lastRecID: 0,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -577,6 +578,26 @@
       });
     });
 
+    // 用户满意度轻反馈条
+    document.querySelectorAll('#feedback-bar .fb-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const score = parseInt(btn.dataset.score, 10);
+        document.querySelectorAll('#feedback-bar .fb-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        if (score === 3) {
+          $('fb-note-wrap').classList.remove('hidden');
+          $('fb-note-input').focus();
+        } else {
+          $('fb-note-wrap').classList.add('hidden');
+          submitFeedback(score, '');
+        }
+      });
+    });
+    if ($('btn-fb-submit')) {
+      $('btn-fb-submit').addEventListener('click', () => {
+        submitFeedback(3, $('fb-note-input').value.trim());
+      });
+    }
+
     // 塔罗亲手抽牌 3D 翻牌交互
     document.querySelectorAll('#tarot-pick-stage .tarot-back-card').forEach((card) => {
       card.addEventListener('click', () => {
@@ -802,6 +823,9 @@
         if (!dataStr) continue;
         let parsed = dataStr;
         try { parsed = JSON.parse(dataStr); } catch (_) {}
+        if (evName === 'done' && parsed && parsed.ok && parsed.rec_id) {
+          showFeedbackBar(parsed.rec_id);
+        }
         if (handlers[evName]) handlers[evName](parsed);
       }
     }
@@ -2220,9 +2244,39 @@
     $('btn-copy-naming').classList.add('hidden');
     $('btn-export-naming').classList.add('hidden');
     $('llm-config-guide').classList.add('hidden');
+    if ($('feedback-bar')) $('feedback-bar').classList.add('hidden');
     $('chat-messages').innerHTML = '';
     startStatusTimer();
     updateAIStatusBar('running', '正在连接观星大模型，等待大师落笔...');
+  }
+
+  function showFeedbackBar(recId) {
+    if (!recId || !$('feedback-bar')) return;
+    state.lastRecID = recId;
+    $('feedback-bar').classList.remove('hidden');
+    $('fb-note-wrap').classList.add('hidden');
+    $('fb-note-input').value = '';
+    $('fb-done-tip').classList.add('hidden');
+    document.querySelectorAll('#feedback-bar .fb-btn').forEach((b) => {
+      b.classList.remove('active');
+      b.disabled = false;
+    });
+    document.querySelector('#feedback-bar .fb-row').classList.remove('hidden');
+  }
+
+  async function submitFeedback(score, note) {
+    if (!state.lastRecID) return;
+    document.querySelectorAll('#feedback-bar .fb-btn').forEach((b) => { b.disabled = true; });
+    try {
+      await fetch('/api/feedback', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, getClientMetaHeaders()),
+        body: JSON.stringify({ rec_id: state.lastRecID, score, note }),
+      });
+    } catch (_) {}
+    document.querySelector('#feedback-bar .fb-row').classList.add('hidden');
+    $('fb-note-wrap').classList.add('hidden');
+    $('fb-done-tip').classList.remove('hidden');
   }
 
   function finishReadingUI(btnId) {

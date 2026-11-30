@@ -1,9 +1,14 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"fortune-master/internal/config"
@@ -36,13 +41,30 @@ func main() {
 	fmt.Printf("  管理后台: http://localhost:%s/admin\n", cfg.Port)
 	fmt.Printf("  存储引擎: %s\n", st.DriverLabel())
 	if cfg.IsLLMReady() {
-		fmt.Printf("  大模型状态: 已就绪 (%s @ %s)\n", cfg.LLMModel, cfg.LLMBaseURL)
+		fmt.Printf("  主大模型: 已就绪 (%s @ %s)\n", cfg.LLMModel, cfg.LLMBaseURL)
+		if cfg.LLMFallbackAPIKey != "" {
+			fmt.Printf("  备用容灾: 已启用 (%s @ %s)\n", cfg.LLMFallbackModel, cfg.LLMFallbackBaseURL)
+		}
 	} else {
 		fmt.Println("  大模型状态: 未配置 LLM_API_KEY（可先体验精准排盘，配置 .env 后开启 AI 精批）")
 	}
 	fmt.Println("================================================")
 
-	if err := httpServer.ListenAndServe(); err != nil {
-		log.Fatalf("服务启动失败: %v", err)
-	}
+	go func() {
+		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("服务启动失败: %v", err)
+		}
+	}()
+
+	// 监听 SIGINT / SIGTERM 优雅停机（适配 Render 滚动发版，零丢日志、零截断进行中请求）
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	sig := <-quit
+	log.Printf("收到退出信号 (%v)，正在优雅停机并刷盘异步日志...", sig)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	_ = httpServer.Shutdown(ctx)
+	srv.Shutdown()
+	log.Println("观星阁服务已安全退出。")
 }

@@ -8,6 +8,8 @@ import (
 	"time"
 )
 
+var geoHTTPClient = &http.Client{Timeout: 3 * time.Second}
+
 // lookupIPLocation 多源高精度 IP 归属地解析（优先国内百度/IP9 移动基站库，海外/异常兜底 ip-api），自带内存缓存
 func (s *Server) lookupIPLocation(ip string) string {
 	ip = strings.TrimSpace(ip)
@@ -26,13 +28,12 @@ func (s *Server) lookupIPLocation(ip string) string {
 		return cached
 	}
 
-	client := &http.Client{Timeout: 3 * time.Second}
-	loc := queryBaiduIP(client, ip)
+	loc := queryBaiduIP(geoHTTPClient, ip)
 	if loc == "" {
-		loc = queryIP9(client, ip)
+		loc = queryIP9(geoHTTPClient, ip)
 	}
 	if loc == "" {
-		loc = queryIPAPI(client, ip)
+		loc = queryIPAPI(geoHTTPClient, ip)
 	}
 	if loc == "" {
 		return ""

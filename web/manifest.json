@@ -1,0 +1,17 @@
+{
+  "name": "观星阁 · 五行算命大师",
+  "short_name": "观星阁",
+  "description": "精准天文节气八字排盘、缘分合盘、十二星座、韦特塔罗、周易起卦、观星灵签与周公解梦。",
+  "start_url": "/?from=pwa",
+  "display": "standalone",
+  "background_color": "#07080c",
+  "theme_color": "#07080c",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

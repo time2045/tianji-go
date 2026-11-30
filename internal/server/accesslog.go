@@ -34,11 +34,13 @@ func (sr *statusRecorder) Unwrap() http.ResponseWriter {
 	return sr.ResponseWriter
 }
 
-// accessLogger 有界异步访问日志器：主流程绝对零阻塞，后台单协程微攒批写入
+// accessLogger 有界异步访问日志器：主流程绝对零阻塞，后台单协程微攒批写入，支持优雅停机刷盘
 type accessLogger struct {
 	st         *store.Store
 	resolveGeo func(ip string) string
 	ch         chan store.AccessLog
+	stopCh     chan struct{}
+	doneCh     chan struct{}
 }
 
 func newAccessLogger(st *store.Store, resolveGeo func(ip string) string) *accessLogger {
@@ -46,11 +48,32 @@ func newAccessLogger(st *store.Store, resolveGeo func(ip string) string) *access
 		st:         st,
 		resolveGeo: resolveGeo,
 		ch:         make(chan store.AccessLog, 1024),
+		stopCh:     make(chan struct{}),
+		doneCh:     make(chan struct{}),
 	}
 	if st != nil {
 		go al.worker()
+	} else {
+		close(al.doneCh)
 	}
 	return al
+}
+
+// Shutdown 优雅停机：把通道内剩余日志全部落盘后再退出
+func (al *accessLogger) Shutdown() {
+	if al == nil {
+		return
+	}
+	select {
+	case <-al.stopCh:
+		return
+	default:
+		close(al.stopCh)
+	}
+	select {
+	case <-al.doneCh:
+	case <-time.After(5 * time.Second):
+	}
 }
 
 // Enqueue 非阻塞投递；队列满时静默丢弃，绝不拖慢主流程
@@ -97,6 +120,7 @@ func (al *accessLogger) worker() {
 		}
 	}
 
+	defer close(al.doneCh)
 	for {
 		select {
 		case item := <-al.ch:
@@ -106,6 +130,16 @@ func (al *accessLogger) worker() {
 			}
 		case <-ticker.C:
 			flush()
+		case <-al.stopCh:
+			for {
+				select {
+				case item := <-al.ch:
+					buf = append(buf, item)
+				default:
+					flush()
+					return
+				}
+			}
 		}
 	}
 }

@@ -34,12 +34,13 @@ type loginAttempt struct {
 
 // Server HTTP 服务处理器
 type Server struct {
-	cfg       *config.Config
-	llmClient *llm.Client
-	store     *store.Store
-	staticFS  fs.FS
-	limiter   *RateLimiter
-	accessLog *accessLogger
+	cfg         *config.Config
+	llmClient   *llm.Client
+	fallbackLLM *llm.Client
+	store       *store.Store
+	staticFS    fs.FS
+	limiter     *RateLimiter
+	accessLog   *accessLogger
 
 	authMu   sync.RWMutex
 	sessions map[string]time.Time // token -> expireAt
@@ -50,18 +51,30 @@ type Server struct {
 }
 
 func New(cfg *config.Config, st *store.Store, staticFS fs.FS) *Server {
+	var fb *llm.Client
+	if cfg.LLMFallbackAPIKey != "" {
+		fb = llm.NewClient(cfg.LLMFallbackBaseURL, cfg.LLMFallbackAPIKey, cfg.LLMFallbackModel, cfg.LLMProxy)
+	}
 	srv := &Server{
-		cfg:       cfg,
-		llmClient: llm.NewClient(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel, cfg.LLMProxy),
-		store:     st,
-		staticFS:  staticFS,
-		limiter:   NewRateLimiter(cfg.RateLimitPerMin, cfg.RateLimitPerDay),
-		sessions:  make(map[string]time.Time),
-		attempts:  make(map[string]*loginAttempt),
-		geoCache:  make(map[string]string),
+		cfg:         cfg,
+		llmClient:   llm.NewClient(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel, cfg.LLMProxy),
+		fallbackLLM: fb,
+		store:       st,
+		staticFS:    staticFS,
+		limiter:     NewRateLimiter(cfg.RateLimitPerMin, cfg.RateLimitPerDay),
+		sessions:    make(map[string]time.Time),
+		attempts:    make(map[string]*loginAttempt),
+		geoCache:    make(map[string]string),
 	}
 	srv.accessLog = newAccessLogger(st, srv.lookupIPLocation)
 	return srv
+}
+
+// Shutdown 优雅释放后台异步任务，确保退出前刷盘剩余访问日志
+func (s *Server) Shutdown() {
+	if s.accessLog != nil {
+		s.accessLog.Shutdown()
+	}
 }
 
 func (s *Server) Routes() http.Handler {
@@ -83,6 +96,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("/api/qrcode", s.handleQRCode)
 	mux.HandleFunc("/api/chat", s.handleChat)
 	mux.HandleFunc("/api/track", s.handleTrack)
+	mux.HandleFunc("/api/feedback", s.handleFeedback)
 
 	// 后台管理页与 API
 	mux.HandleFunc("/admin", s.handleAdminPage)
@@ -98,7 +112,7 @@ func (s *Server) Routes() http.Handler {
 
 	fileServer := http.FileServer(http.FS(s.staticFS))
 	mux.Handle("/", fileServer)
-	return withCORS(s.withAccessLog(mux))
+	return withRecovery(withSecurityAndLimit(withCORS(withGzip(s.withAccessLog(mux)))))
 }
 
 func withCORS(next http.Handler) http.Handler {
@@ -729,6 +743,31 @@ func (s *Server) handleTrack(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+func (s *Server) handleFeedback(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req struct {
+		RecID int64  `json:"rec_id"`
+		Score int    `json:"score"` // 1=超准 2=还可以 3=建议
+		Note  string `json:"note"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "参数格式错误")
+		return
+	}
+	if req.RecID <= 0 || req.Score < 1 || req.Score > 3 {
+		writeError(w, http.StatusBadRequest, "无效的评价参数")
+		return
+	}
+	if err := s.store.UpdateFeedback(req.RecID, req.Score, req.Note); err != nil {
+		writeError(w, http.StatusInternalServerError, "提交评价失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
 // --- 后台管理页面与 API ---
 
 func (s *Server) handleFavicon(w http.ResponseWriter, r *http.Request) {
@@ -802,6 +841,17 @@ func (s *Server) handleAdminLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	delete(s.attempts, ip)
+	// 惰性清理过期会话与已解锁的失败记录，防止长期运行内存增长
+	for tk, exp := range s.sessions {
+		if now.After(exp) {
+			delete(s.sessions, tk)
+		}
+	}
+	for k, v := range s.attempts {
+		if v != nil && !v.lockedUntil.IsZero() && now.After(v.lockedUntil) {
+			delete(s.attempts, k)
+		}
+	}
 	buf := make([]byte, 32)
 	_, _ = rand.Read(buf)
 	token := hex.EncodeToString(buf)
@@ -1087,7 +1137,7 @@ func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, 
 	reasoningNotified := false
 	writingNotified := false
 	var fullReply strings.Builder
-	err := s.llmClient.StreamChat(r.Context(), messages, llm.StreamCallbacks{
+	usedModel, err := s.llmClient.StreamChatWithFallback(r.Context(), s.fallbackLLM, messages, llm.StreamCallbacks{
 		OnConnected: func() {
 			sendEvent("status", map[string]any{
 				"stage":   "thinking",
@@ -1124,6 +1174,9 @@ func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, 
 	durationMs := time.Since(startedAt).Milliseconds()
 	replyStr := fullReply.String()
 	replyChars := len([]rune(replyStr))
+	if usedModel == "" {
+		usedModel = s.llmClient.Model()
+	}
 	if err != nil {
 		// 将完整底层错误信息写入后台数据库，方便管理员排查，绝不裸露给前台用户
 		loggedReply := fmt.Sprintf("[系统错误日志] %s", err.Error())
@@ -1131,7 +1184,7 @@ func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, 
 			loggedReply = replyStr + "\n\n" + loggedReply
 		}
 		if recID > 0 {
-			_ = s.store.UpdateAIMetrics(recID, loggedReply, s.llmClient.Model(), "失败", durationMs, replyChars)
+			_ = s.store.UpdateAIMetrics(recID, loggedReply, usedModel, "失败", durationMs, replyChars)
 		}
 		code := "LLM_ERROR"
 		userMsg := friendlyAIError(err)
@@ -1143,14 +1196,14 @@ func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, 
 			"code":    code,
 			"message": userMsg,
 		})
-		sendEvent("done", map[string]any{"ok": false})
+		sendEvent("done", map[string]any{"ok": false, "rec_id": recID})
 		return
 	}
 
 	if recID > 0 {
-		_ = s.store.UpdateAIMetrics(recID, replyStr, s.llmClient.Model(), "成功", durationMs, replyChars)
+		_ = s.store.UpdateAIMetrics(recID, replyStr, usedModel, "成功", durationMs, replyChars)
 	}
-	sendEvent("done", map[string]any{"ok": true})
+	sendEvent("done", map[string]any{"ok": true, "rec_id": recID})
 }
 
 func friendlyAIError(err error) string {
