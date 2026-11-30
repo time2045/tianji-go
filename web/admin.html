@@ -46,6 +46,99 @@
     @keyframes adminSpin {
       to { transform: rotate(360deg); }
     }
+    .rec-chk {
+      width: 16px;
+      height: 16px;
+      accent-color: #d4af37;
+      cursor: pointer;
+      vertical-align: middle;
+    }
+    .rec-table tr.is-selected td {
+      background: rgba(212, 175, 55, 0.09);
+    }
+    .btn-danger-outline {
+      border-color: rgba(240, 106, 90, 0.45) !important;
+      color: #f48577 !important;
+      background: rgba(192, 57, 43, 0.12) !important;
+    }
+    .btn-danger-outline:hover {
+      background: rgba(192, 57, 43, 0.24) !important;
+      border-color: #f06a5a !important;
+    }
+    .confirm-box {
+      max-width: 390px !important;
+      text-align: center;
+      padding: 22px 20px !important;
+    }
+    .confirm-icon {
+      width: 44px;
+      height: 44px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      background: rgba(192, 57, 43, 0.18);
+      border: 1px solid rgba(240, 106, 90, 0.48);
+      color: #f48577;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .confirm-title {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      color: var(--gold-bright);
+      margin-bottom: 8px;
+    }
+    .confirm-desc {
+      font-size: 13.5px;
+      color: var(--text-sub);
+      line-height: 1.65;
+      margin-bottom: 18px;
+    }
+    .confirm-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+    }
+    .confirm-actions button {
+      min-width: 104px;
+      padding: 9px 18px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      cursor: pointer;
+    }
+    .btn-confirm-danger {
+      border: 1px solid rgba(240, 106, 90, 0.65);
+      background: linear-gradient(135deg, #c0392b, #96281b);
+      color: #fcebd1;
+      font-weight: 600;
+    }
+    .btn-confirm-danger:disabled { opacity: 0.55; cursor: not-allowed; }
+    .admin-toast {
+      position: fixed;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 999;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(18, 20, 29, 0.96);
+      border: 1px solid rgba(212, 175, 55, 0.5);
+      color: var(--gold-bright);
+      font-size: 13.5px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .admin-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .admin-toast.is-err {
+      border-color: rgba(240, 106, 90, 0.65);
+      color: #f48577;
+    }
     @media (max-width: 960px) {
       .stats-grid { grid-template-columns: repeat(3, 1fr); }
     }
@@ -124,12 +217,14 @@
           <button type="button" id="btn-search" class="btn-outline">查询 / 刷新</button>
           <button type="button" id="btn-reset" class="btn-outline">重置</button>
           <button type="button" id="btn-export-csv" class="btn-outline">⬇ 导出 CSV</button>
+          <button type="button" id="btn-batch-del" class="btn-outline btn-danger-outline hidden">批量删除 (0)</button>
         </div>
 
         <div class="md-table-wrap">
           <table class="rec-table">
             <thead>
               <tr>
+                <th style="width:36px;text-align:center;"><input type="checkbox" id="chk-all" class="rec-chk" aria-label="全选本页" /></th>
                 <th>ID</th>
                 <th>时间</th>
                 <th>类别</th>
@@ -171,13 +266,66 @@
     </div>
   </div>
 
+  <!-- 暗黑鎏金自定义确认弹窗（彻底替换浏览器原生 confirm） -->
+  <div id="confirm-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="confirm-backdrop"></div>
+    <div class="modal-content confirm-box">
+      <div class="confirm-icon">!</div>
+      <h3 class="confirm-title" id="confirm-title">确认删除</h3>
+      <p class="confirm-desc" id="confirm-desc"></p>
+      <div class="confirm-actions">
+        <button type="button" id="btn-confirm-cancel" class="btn-outline">取消</button>
+        <button type="button" id="btn-confirm-ok" class="btn-confirm-danger">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="admin-toast" class="admin-toast"></div>
+
   <script>
     (function () {
       const KEY = 'gx_admin_token';
       const $ = (id) => document.getElementById(id);
       let currentList = [];
+      let selectedIds = new Set();
+      let confirmHandler = null;
+      let toastTimer = null;
       let curPage = 1;
       let totalPages = 1;
+
+      function showToast(msg, isErr) {
+        const el = $('admin-toast');
+        el.textContent = msg;
+        el.classList.toggle('is-err', !!isErr);
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+      }
+
+      function showConfirm(title, desc, onOk) {
+        $('confirm-title').textContent = title;
+        $('confirm-desc').textContent = desc;
+        confirmHandler = onOk;
+        $('btn-confirm-ok').disabled = false;
+        $('btn-confirm-ok').textContent = '确认删除';
+        $('confirm-modal').classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        $('confirm-modal').classList.add('hidden');
+        confirmHandler = null;
+      }
+
+      function updateBatchUI() {
+        const count = selectedIds.size;
+        const btn = $('btn-batch-del');
+        btn.textContent = `批量删除 (${count})`;
+        btn.classList.toggle('hidden', count === 0);
+        const allChk = $('chk-all');
+        if (allChk) {
+          allChk.checked = currentList.length > 0 && currentList.every((r) => selectedIds.has(r.id));
+        }
+      }
 
       function getToken() { return sessionStorage.getItem(KEY) || ''; }
 
@@ -244,9 +392,11 @@
       }
 
       function renderTable(list, total) {
+        selectedIds.clear();
+        updateBatchUI();
         $('rec-total').textContent = `本页 ${list.length} 条 · 共匹配 ${total} 条记录`;
         if (!list.length) {
-          $('rec-tbody').innerHTML = '<tr><td colspan="9" style="text-align:center;color:#706a5f;padding:24px;">暂无匹配记录</td></tr>';
+          $('rec-tbody').innerHTML = '<tr><td colspan="10" style="text-align:center;color:#706a5f;padding:24px;">暂无匹配记录</td></tr>';
           return;
         }
         $('rec-tbody').innerHTML = list.map((r, idx) => {
@@ -265,7 +415,8 @@
             ? `<span class="visitor-link" data-vid="${esc(r.visitor_id)}" title="点击查看该访客全部记录">${esc(r.visitor_id.slice(0, 14))}</span>`
             : '';
           return `
-          <tr>
+          <tr data-row-id="${r.id}">
+            <td style="text-align:center;"><input type="checkbox" class="rec-chk row-chk" data-id="${r.id}" aria-label="选择记录 ${r.id}" /></td>
             <td>#${r.id}</td>
             <td style="white-space:nowrap;">${esc(r.created_at)}</td>
             <td><span class="type-badge ${isBehavior ? 'behavior' : ''}">${esc(r.type_label)}</span></td>
@@ -281,14 +432,32 @@
           </tr>`;
         }).join('');
 
+        $('rec-tbody').querySelectorAll('.row-chk').forEach((chk) => {
+          chk.addEventListener('change', () => {
+            const id = parseInt(chk.dataset.id, 10);
+            const tr = chk.closest('tr');
+            if (chk.checked) {
+              selectedIds.add(id);
+              if (tr) tr.classList.add('is-selected');
+            } else {
+              selectedIds.delete(id);
+              if (tr) tr.classList.remove('is-selected');
+            }
+            updateBatchUI();
+          });
+        });
+
         $('rec-tbody').querySelectorAll('button').forEach((btn) => {
-          btn.addEventListener('click', async () => {
+          btn.addEventListener('click', () => {
             if (btn.dataset.act === 'view') {
               openDetail(currentList[parseInt(btn.dataset.idx, 10)]);
             } else if (btn.dataset.act === 'del') {
-              if (!confirm(`确定删除记录 #${btn.dataset.id} 吗？`)) return;
-              await apiFetch(`/api/admin/records/${btn.dataset.id}`, { method: 'DELETE' });
-              loadDashboard();
+              const id = btn.dataset.id;
+              showConfirm('确认删除记录', `确定要永久删除记录 #${id} 吗？删除后不可恢复。`, async () => {
+                await apiFetch(`/api/admin/records/${id}`, { method: 'DELETE' });
+                showToast(`已删除记录 #${id}`);
+                await loadDashboard();
+              });
             }
           });
         });
@@ -409,10 +578,58 @@
           a.remove();
           URL.revokeObjectURL(url);
         } catch (err) {
-          alert(err.message || '导出失败，请稍后重试');
+          showToast(err.message || '导出失败，请稍后重试', true);
         } finally {
           btn.disabled = false;
           btn.textContent = oldText;
+        }
+      });
+
+      $('chk-all').addEventListener('change', (e) => {
+        const checked = e.target.checked;
+        selectedIds.clear();
+        $('rec-tbody').querySelectorAll('.row-chk').forEach((chk) => {
+          chk.checked = checked;
+          const id = parseInt(chk.dataset.id, 10);
+          const tr = chk.closest('tr');
+          if (checked) {
+            selectedIds.add(id);
+            if (tr) tr.classList.add('is-selected');
+          } else {
+            if (tr) tr.classList.remove('is-selected');
+          }
+        });
+        updateBatchUI();
+      });
+
+      $('btn-batch-del').addEventListener('click', () => {
+        const ids = Array.from(selectedIds);
+        if (!ids.length) return;
+        showConfirm('批量删除记录', `确定要永久删除已选中的 ${ids.length} 条记录吗？删除后不可恢复。`, async () => {
+          const res = await apiFetch('/api/admin/records/batch-delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids }),
+          });
+          showToast(`已批量删除 ${(res && res.deleted) || ids.length} 条记录`);
+          await loadDashboard();
+        });
+      });
+
+      $('btn-confirm-cancel').addEventListener('click', closeConfirm);
+      $('confirm-backdrop').addEventListener('click', closeConfirm);
+      $('btn-confirm-ok').addEventListener('click', async () => {
+        if (!confirmHandler) return;
+        const okBtn = $('btn-confirm-ok');
+        okBtn.disabled = true;
+        okBtn.textContent = '删除中...';
+        try {
+          await confirmHandler();
+          closeConfirm();
+        } catch (err) {
+          showToast(err.message || '删除失败，请稍后重试', true);
+          okBtn.disabled = false;
+          okBtn.textContent = '确认删除';
         }
       });
       $('filter-type').addEventListener('change', () => loadDashboard(1));

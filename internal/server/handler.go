@@ -86,6 +86,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("/api/admin/login", s.handleAdminLogin)
 	mux.HandleFunc("/api/admin/logout", s.handleAdminLogout)
 	mux.HandleFunc("/api/admin/records", s.handleAdminRecords)
+	mux.HandleFunc("/api/admin/records/batch-delete", s.handleAdminBatchDelete)
 	mux.HandleFunc("/api/admin/records/", s.handleAdminRecordDelete)
 	mux.HandleFunc("/api/admin/export", s.handleAdminExport)
 	mux.HandleFunc("/favicon.ico", s.handleFavicon)
@@ -953,6 +954,34 @@ func (s *Server) handleAdminRecordDelete(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) handleAdminBatchDelete(w http.ResponseWriter, r *http.Request) {
+	if !s.checkAdminAuth(r) {
+		writeError(w, http.StatusUnauthorized, "管理员口令无效")
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req struct {
+		IDs []int64 `json:"ids"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.IDs) == 0 {
+		writeError(w, http.StatusBadRequest, "请选择需要删除的记录")
+		return
+	}
+	if len(req.IDs) > 500 {
+		writeError(w, http.StatusBadRequest, "单次最多批量删除 500 条记录")
+		return
+	}
+	deleted, err := s.store.DeleteRecords(req.IDs)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "deleted": deleted})
 }
 
 func (s *Server) handleAdminExport(w http.ResponseWriter, r *http.Request) {

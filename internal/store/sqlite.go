@@ -293,6 +293,31 @@ func (s *Store) DeleteRecord(id int64) error {
 	return err
 }
 
+func (s *Store) DeleteRecords(ids []int64) (int64, error) {
+	if s == nil || s.db == nil || len(ids) == 0 {
+		return 0, nil
+	}
+	placeholders := make([]string, 0, len(ids))
+	args := make([]any, 0, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			continue
+		}
+		placeholders = append(placeholders, "?")
+		args = append(args, id)
+	}
+	if len(args) == 0 {
+		return 0, nil
+	}
+	query := fmt.Sprintf(`DELETE FROM records WHERE id IN (%s)`, strings.Join(placeholders, ","))
+	res, err := s.db.Exec(s.rebind(query), args...)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
 func (s *Store) GetStats() (*Stats, error) {
 	st := &Stats{ByType: map[string]int{}}
 	if s == nil || s.db == nil {
