@@ -488,6 +488,7 @@
       (mode === 'dream' && state.currentDream) ||
       (mode === 'answer' && state.currentAnswer && state.aiText);
     $('result-area').classList.toggle('hidden', !hasRes);
+    syncBackToTop();
   }
 
   function renderSubTabs(catKey, activeMode) {
@@ -3000,14 +3001,21 @@
     adjust();
   }
 
-  // 回到顶部悬浮钮
+  // 回到顶部悬浮钮（全类别统一 140px 即显示，切 Tab / 窗口变化实时同步）
+  function syncBackToTop() {
+    const btn = $('btn-back-top');
+    if (!btn) return;
+    const top = window.scrollY || document.documentElement.scrollTop || 0;
+    btn.classList.toggle('hidden', top < 140);
+  }
+
   function initBackToTop() {
     const btn = $('btn-back-top');
     if (!btn) return;
-    window.addEventListener('scroll', () => {
-      btn.classList.toggle('hidden', window.scrollY < 420);
-    }, { passive: true });
+    window.addEventListener('scroll', syncBackToTop, { passive: true });
+    window.addEventListener('resize', syncBackToTop, { passive: true });
     btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    syncBackToTop();
   }
 
   // 鼠标滚轮支持横向滚动（最近存档 & 大运走势）
