@@ -28,7 +28,7 @@ type ConstellationInfo struct {
 
 var constellations = []ConstellationInfo{
 	{
-		Code: "aries", Name: "白羊座", EnName: "Aries", Symbol: "♈", DateRange: "3月21日 - 4月19日",
+		Code: "aries", Name: "白羊座", EnName: "Aries", Symbol: "♈\uFE0E", DateRange: "3月21日 - 4月19日",
 		Element: "火象", Modality: "基本宫", Ruler: "火星", Keywords: "赤诚破局 · 行动力爆棚 · 嘴硬心软",
 		OuterInner:  "外在风风火火、仗义直爽如满电小太阳；内心极度单纯怕被冷落，只要被真诚肯定便会加倍付出。",
 		LoveStyle:   "喜欢直球明朗的偏爱，最怕猜心与冷暴力，一旦认定极其护短。",
@@ -36,7 +36,7 @@ var constellations = []ConstellationInfo{
 		LuckyColor: "烈焰红 / 鎏金", LuckyNum: "1、9", LuckyStone: "红玛瑙", Opposite: "libra",
 	},
 	{
-		Code: "taurus", Name: "金牛座", EnName: "Taurus", Symbol: "♉", DateRange: "4月20日 - 5月20日",
+		Code: "taurus", Name: "金牛座", EnName: "Taurus", Symbol: "♉\uFE0E", DateRange: "4月20日 - 5月20日",
 		Element: "土象", Modality: "固定宫", Ruler: "金星", Keywords: "沉稳质感 · 长期主义 · 底线分明",
 		OuterInner:  "外在慢热温和、情绪极稳；内心对生活质感与审美要求极高，平时好说话，触碰底线则绝不回头。",
 		LoveStyle:   "慢热却极长情，爱意藏在舍得花时间、花钱与记住细节的务实行动里。",
@@ -44,7 +44,7 @@ var constellations = []ConstellationInfo{
 		LuckyColor: "森绿 / 琥珀金", LuckyNum: "2、6", LuckyStone: "绿幽灵 / 翡翠", Opposite: "scorpio",
 	},
 	{
-		Code: "gemini", Name: "双子座", EnName: "Gemini", Symbol: "♊", DateRange: "5月21日 - 6月21日",
+		Code: "gemini", Name: "双子座", EnName: "Gemini", Symbol: "♊\uFE0E", DateRange: "5月21日 - 6月21日",
 		Element: "风象", Modality: "变动宫", Ruler: "水星", Keywords: "灵动有趣 · 智性吸引 · 双面抽离",
 		OuterInner:  "外在接梗飞快、社交场里的气氛大师；内心有很强的抽离感，热闹过后极需独处充电。",
 		LoveStyle:   "极度看重聊天频率与精神同频，“聊得来”比任何外在条件都重要。",
@@ -52,7 +52,7 @@ var constellations = []ConstellationInfo{
 		LuckyColor: "明黄 / 浅天蓝", LuckyNum: "3、5", LuckyStone: "黄水晶", Opposite: "sagittarius",
 	},
 	{
-		Code: "cancer", Name: "巨蟹座", EnName: "Cancer", Symbol: "♋", DateRange: "6月22日 - 7月22日",
+		Code: "cancer", Name: "巨蟹座", EnName: "Cancer", Symbol: "♋\uFE0E", DateRange: "6月22日 - 7月22日",
 		Element: "水象", Modality: "基本宫", Ruler: "月亮", Keywords: "温柔治愈 · 外柔内刚 · 极致护短",
 		OuterInner:  "外在体贴礼貌、自带温柔治愈气场；内心有坚硬保护壳与惊人韧性，真到扛事时比谁都坚定。",
 		LoveStyle:   "渴望稳稳的归属感与双向奔赴，需要伴侣用明确回应与日常细节喂饱安全感。",
@@ -60,7 +60,7 @@ var constellations = []ConstellationInfo{
 		LuckyColor: "月光白 / 银灰", LuckyNum: "2、7", LuckyStone: "月光石 / 珍珠", Opposite: "capricorn",
 	},
 	{
-		Code: "leo", Name: "狮子座", EnName: "Leo", Symbol: "♌", DateRange: "7月23日 - 8月22日",
+		Code: "leo", Name: "狮子座", EnName: "Leo", Symbol: "♌\uFE0E", DateRange: "7月23日 - 8月22日",
 		Element: "火象", Modality: "固定宫", Ruler: "太阳", Keywords: "主角气场 · 慷慨重义 · 渴望偏爱",
 		OuterInner:  "外在气场全开、大方仗义、天生自带光芒；内心像渴望被夸奖的大猫，越亲密越会流露柔软。",
 		LoveStyle:   "慕强且重真诚，最吃“眼里只有我 + 公开坚定偏爱”这一套，讨厌敷衍算计。",
@@ -68,7 +68,7 @@ var constellations = []ConstellationInfo{
 		LuckyColor: "鎏金 / 朱砂红", LuckyNum: "1、5", LuckyStone: "太阳石 / 琥珀", Opposite: "aquarius",
 	},
 	{
-		Code: "virgo", Name: "处女座", EnName: "Virgo", Symbol: "♍", DateRange: "8月23日 - 9月22日",
+		Code: "virgo", Name: "处女座", EnName: "Virgo", Symbol: "♍\uFE0E", DateRange: "8月23日 - 9月22日",
 		Element: "土象", Modality: "变动宫", Ruler: "水星", Keywords: "细节掌控 · 清醒克制 · 嘴硬心软",
 		OuterInner:  "外在冷静有条理、审美挑剔；内心极度善良心软，嘴上督促改进，心里早已默默为你托底。",
 		LoveStyle:   "理性筛选、感性沦陷，一旦在一起极度负责，偏爱情绪稳定靠谱的伴侣。",
@@ -76,7 +76,7 @@ var constellations = []ConstellationInfo{
 		LuckyColor: "黛青 / 米白", LuckyNum: "4、8", LuckyStone: "海蓝宝 / 白水晶", Opposite: "pisces",
 	},
 	{
-		Code: "libra", Name: "天秤座", EnName: "Libra", Symbol: "♎", DateRange: "9月23日 - 10月23日",
+		Code: "libra", Name: "天秤座", EnName: "Libra", Symbol: "♎\uFE0E", DateRange: "9月23日 - 10月23日",
 		Element: "风象", Modality: "基本宫", Ruler: "金星", Keywords: "优雅平衡 · 审美在线 · 内心有秤",
 		OuterInner:  "外在优雅得体、高情商好相处；内心其实极有主见且怕麻烦，真正认定的原则寸步不让。",
 		LoveStyle:   "颜值与气质是入场券，舒适不内耗的相处氛围才是长久留住天秤的密码。",
@@ -84,7 +84,7 @@ var constellations = []ConstellationInfo{
 		LuckyColor: "烟粉 / 香槟金", LuckyNum: "6、9", LuckyStone: "粉晶 / 碧玺", Opposite: "aries",
 	},
 	{
-		Code: "scorpio", Name: "天蝎座", EnName: "Scorpio", Symbol: "♏", DateRange: "10月24日 - 11月22日",
+		Code: "scorpio", Name: "天蝎座", EnName: "Scorpio", Symbol: "♏\uFE0E", DateRange: "10月24日 - 11月22日",
 		Element: "水象", Modality: "固定宫", Ruler: "冥王星", Keywords: "洞察入微 · 极致深情 · 逆风翻盘",
 		OuterInner:  "外在高冷神秘、边界感极强；内心藏着滚烫深情与极致忠诚，认准便毫无保留地偏爱与托举。",
 		LoveStyle:   "追求灵魂深度的绝对真诚，零容忍欺骗敷衍；适度放松控制欲则幸福感翻倍。",
@@ -92,7 +92,7 @@ var constellations = []ConstellationInfo{
 		LuckyColor: "玄墨黑 / 酒红", LuckyNum: "4、9", LuckyStone: "黑曜石 / 石榴石", Opposite: "taurus",
 	},
 	{
-		Code: "sagittarius", Name: "射手座", EnName: "Sagittarius", Symbol: "♐", DateRange: "11月23日 - 12月21日",
+		Code: "sagittarius", Name: "射手座", EnName: "Sagittarius", Symbol: "♐\uFE0E", DateRange: "11月23日 - 12月21日",
 		Element: "火象", Modality: "变动宫", Ruler: "木星", Keywords: "自由通透 · 贵人自带 · 眼界开阔",
 		OuterInner:  "外在乐观洒脱、幽默风趣；内心极通透清醒，真正留住射手的从不是束缚，而是同看更大世界的同路人。",
 		LoveStyle:   "从玩得来、聊得开开始，最怕窒息式查岗；给足自由反而主动靠近。",
@@ -100,7 +100,7 @@ var constellations = []ConstellationInfo{
 		LuckyColor: "绛紫 / 宝蓝", LuckyNum: "3、9", LuckyStone: "紫水晶", Opposite: "gemini",
 	},
 	{
-		Code: "capricorn", Name: "摩羯座", EnName: "Capricorn", Symbol: "♑", DateRange: "12月22日 - 1月19日",
+		Code: "capricorn", Name: "摩羯座", EnName: "Capricorn", Symbol: "♑\uFE0E", DateRange: "12月22日 - 1月19日",
 		Element: "土象", Modality: "基本宫", Ruler: "土星", Keywords: "沉稳担当 · 大器晚成 · 务实深情",
 		OuterInner:  "外在克制冷静、目标感极强；内心极其慢热重情，习惯把脆弱藏在深夜，把担当留给白天。",
 		LoveStyle:   "不擅甜言蜜语，却会把你写进未来五年的现实规划里，偏爱独立清醒的伴侣。",
@@ -108,7 +108,7 @@ var constellations = []ConstellationInfo{
 		LuckyColor: "深棕 / 炭黑金", LuckyNum: "4、8", LuckyStone: "茶晶 / 黑发晶", Opposite: "cancer",
 	},
 	{
-		Code: "aquarius", Name: "水瓶座", EnName: "Aquarius", Symbol: "♒", DateRange: "1月20日 - 2月18日",
+		Code: "aquarius", Name: "水瓶座", EnName: "Aquarius", Symbol: "♒\uFE0E", DateRange: "1月20日 - 2月18日",
 		Element: "风象", Modality: "固定宫", Ruler: "天王星", Keywords: "独立清醒 · 脑洞前沿 · 灵魂共鸣",
 		OuterInner:  "外在清冷疏离、不随大流；内心极度重情且理想主义，渴望被无条件尊重“做自己”的权利。",
 		LoveStyle:   "从精神挚友进化为灵魂伴侣，最怕情感绑架，棋逢对手的思维碰撞最动心。",
@@ -116,7 +116,7 @@ var constellations = []ConstellationInfo{
 		LuckyColor: "星夜蓝 / 银白", LuckyNum: "1、7", LuckyStone: "海蓝宝 / 托帕石", Opposite: "leo",
 	},
 	{
-		Code: "pisces", Name: "双鱼座", EnName: "Pisces", Symbol: "♓", DateRange: "2月19日 - 3月20日",
+		Code: "pisces", Name: "双鱼座", EnName: "Pisces", Symbol: "♓\uFE0E", DateRange: "2月19日 - 3月20日",
 		Element: "水象", Modality: "变动宫", Ruler: "海王星", Keywords: "浪漫灵性 · 温柔通透 · 艺术天赋",
 		OuterInner:  "外在温柔浪漫、极具艺术灵气；内心比外界以为的清醒得多，只是因重情才愿装糊涂。",
 		LoveStyle:   "极重仪式感与情绪氛围，愿意为爱发光；守住清醒边界便能拥抱绝美良缘。",

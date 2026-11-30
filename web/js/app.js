@@ -77,18 +77,18 @@
   ];
 
   const ZODIACS = [
-    { code: 'aries', name: '白羊座', sym: '♈', elem: '火象' },
-    { code: 'taurus', name: '金牛座', sym: '♉', elem: '土象' },
-    { code: 'gemini', name: '双子座', sym: '♊', elem: '风象' },
-    { code: 'cancer', name: '巨蟹座', sym: '♋', elem: '水象' },
-    { code: 'leo', name: '狮子座', sym: '♌', elem: '火象' },
-    { code: 'virgo', name: '处女座', sym: '♍', elem: '土象' },
-    { code: 'libra', name: '天秤座', sym: '♎', elem: '风象' },
-    { code: 'scorpio', name: '天蝎座', sym: '♏', elem: '水象' },
-    { code: 'sagittarius', name: '射手座', sym: '♐', elem: '火象' },
-    { code: 'capricorn', name: '摩羯座', sym: '♑', elem: '土象' },
-    { code: 'aquarius', name: '水瓶座', sym: '♒', elem: '风象' },
-    { code: 'pisces', name: '双鱼座', sym: '♓', elem: '水象' },
+    { code: 'aries', name: '白羊座', sym: '♈\uFE0E', elem: '火象' },
+    { code: 'taurus', name: '金牛座', sym: '♉\uFE0E', elem: '土象' },
+    { code: 'gemini', name: '双子座', sym: '♊\uFE0E', elem: '风象' },
+    { code: 'cancer', name: '巨蟹座', sym: '♋\uFE0E', elem: '水象' },
+    { code: 'leo', name: '狮子座', sym: '♌\uFE0E', elem: '火象' },
+    { code: 'virgo', name: '处女座', sym: '♍\uFE0E', elem: '土象' },
+    { code: 'libra', name: '天秤座', sym: '♎\uFE0E', elem: '风象' },
+    { code: 'scorpio', name: '天蝎座', sym: '♏\uFE0E', elem: '水象' },
+    { code: 'sagittarius', name: '射手座', sym: '♐\uFE0E', elem: '火象' },
+    { code: 'capricorn', name: '摩羯座', sym: '♑\uFE0E', elem: '土象' },
+    { code: 'aquarius', name: '水瓶座', sym: '♒\uFE0E', elem: '风象' },
+    { code: 'pisces', name: '双鱼座', sym: '♓\uFE0E', elem: '水象' },
   ];
 
   const state = {
@@ -608,6 +608,9 @@
           resetTarotPickStage();
         }
         state.tarotPicked.push(idx);
+        const romanOrder = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
+        const flippedEl = card.querySelector('.tb-flipped');
+        if (flippedEl) flippedEl.textContent = romanOrder[state.tarotPicked.length - 1] || '✦';
         card.classList.add('picked');
         $('t-picked-count').textContent = String(state.tarotPicked.length);
         if (state.tarotPicked.length === 3) {
@@ -1398,8 +1401,11 @@
       resetTarotPickStage();
       const cards = Array.from(document.querySelectorAll('#tarot-pick-stage .tarot-back-card'));
       const picks = [1, 3, 5];
+      const romanOrder = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
       for (let i = 0; i < picks.length; i++) {
         if (cards[picks[i]]) {
+          const flippedEl = cards[picks[i]].querySelector('.tb-flipped');
+          if (flippedEl) flippedEl.textContent = romanOrder[i];
           cards[picks[i]].classList.add('picked');
           state.tarotPicked.push(String(picks[i]));
           $('t-picked-count').textContent = String(i + 1);
@@ -1596,6 +1602,9 @@
         lot: (data) => {
           clearCurrentResults();
           state.currentLot = data.lot;
+          if ($('lot-stick-pop') && data.lot && data.lot.level) {
+            $('lot-stick-pop').textContent = data.lot.level;
+          }
           state.currentLotQuestion = data.question || '';
           state.currentContext = data.context;
           renderLotCardUI(data.lot, data.question, data.category);
@@ -1656,6 +1665,8 @@
       if (!resp.ok || !data.answer) throw new Error(data.error || '翻页失败');
       state.currentAnswer = data.answer;
       state.currentContext = data.context;
+      if ($('book-page-no')) $('book-page-no').textContent = `第 ${data.answer.no} 页`;
+      if ($('book-page-text')) $('book-page-text').textContent = data.answer.answer;
       $('ans-tone-badge').textContent = data.answer.tone || '神谕';
       $('ans-meta').textContent = `第 ${data.answer.no} 页 · ${data.answer.drawn_at}`;
       $('ans-main-text').textContent = `「 ${data.answer.answer} 」`;
@@ -1741,6 +1752,7 @@
       }
       const b = data.blindbox;
       state.currentBlindBox = b;
+      if ($('gift-pop-word')) $('gift-pop-word').textContent = b.keyword || '顺风';
       $('bb-date').textContent = `${b.date} · 今日专属盲盒`;
       $('bb-keyword').textContent = b.keyword;
       $('bb-title').textContent = `✦ ${b.title}`;
