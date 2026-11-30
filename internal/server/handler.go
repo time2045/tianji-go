@@ -276,6 +276,10 @@ func (s *Server) handleBaziChart(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "请求参数格式错误")
 		return
 	}
+	if strings.TrimSpace(req.Name) == "" {
+		writeError(w, http.StatusBadRequest, "请填写姓名（姓名与生辰同参，推演更精准）")
+		return
+	}
 	chart, err := bazi.Calculate(req)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -295,6 +299,10 @@ func (s *Server) handleBaziInterpret(w http.ResponseWriter, r *http.Request) {
 	var req bazi.ChartRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	if strings.TrimSpace(req.Name) == "" {
+		writeError(w, http.StatusBadRequest, "请填写姓名（姓名与生辰同参，推演更精准）")
 		return
 	}
 	chart, err := bazi.Calculate(req)
@@ -383,6 +391,20 @@ func (s *Server) handleHepanAnalyze(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "请求参数格式错误")
 		return
 	}
+	nameA := strings.TrimSpace(req.PersonA.Name)
+	nameB := strings.TrimSpace(req.PersonB.Name)
+	if nameA == "" || nameB == "" {
+		writeError(w, http.StatusBadRequest, "请填写双方的姓名后再开启缘分合盘")
+		return
+	}
+	if nameA == nameB && req.PersonA.Gender == req.PersonB.Gender &&
+		req.PersonA.CalendarType == req.PersonB.CalendarType &&
+		req.PersonA.Year == req.PersonB.Year && req.PersonA.Month == req.PersonB.Month &&
+		req.PersonA.Day == req.PersonB.Day && req.PersonA.Hour == req.PersonB.Hour &&
+		req.PersonA.UnknownHour == req.PersonB.UnknownHour {
+		writeError(w, http.StatusBadRequest, "双方姓名与生辰完全一致，请核对第二位信息")
+		return
+	}
 	hp, err := bazi.AnalyzeHepan(req)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -418,6 +440,12 @@ func (s *Server) handleConstellationAnalyze(w http.ResponseWriter, r *http.Reque
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "请求参数格式错误")
 		return
+	}
+	if req.Mode == "match" {
+		if strings.TrimSpace(req.Name) == "" || strings.TrimSpace(req.NameB) == "" {
+			writeError(w, http.StatusBadRequest, "请填写双方的姓名后再测算星座配对")
+			return
+		}
 	}
 	res, err := bazi.AnalyzeConstellation(req)
 	if err != nil {
@@ -488,6 +516,14 @@ func (s *Server) handleDivinationCast(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "请求参数格式错误")
 		return
 	}
+	if len([]rune(strings.TrimSpace(req.Question))) < 2 {
+		writeError(w, http.StatusBadRequest, "请先输入心中所问之事（至少 2 个字）")
+		return
+	}
+	if req.Mode == "number" && (req.Num1 <= 0 || req.Num2 <= 0) {
+		writeError(w, http.StatusBadRequest, "报数起卦请至少输入前两个正整数")
+		return
+	}
 	res := bazi.CastMeihua(req)
 	ctxText := fmt.Sprintf("【周易梅花易数】所问：%s｜本卦：%s｜互卦：%s｜变卦：%s｜%s｜%s",
 		res.Question, res.MainHex.Name, res.MutualHex.Name, res.ChangedHex.Name, res.MovingLineStr, res.TiYongRel)
@@ -538,6 +574,10 @@ func (s *Server) handleTarotDraw(w http.ResponseWriter, r *http.Request) {
 	var req bazi.TarotRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	if len([]rune(strings.TrimSpace(req.Question))) < 2 {
+		writeError(w, http.StatusBadRequest, "请先输入你想占卜的具体问题（至少 2 个字）")
 		return
 	}
 	tarot := bazi.DrawTarotSpread(req)
@@ -649,8 +689,8 @@ func (s *Server) handleDreamAnalyze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Content = strings.TrimSpace(req.Content)
-	if req.Content == "" {
-		writeError(w, http.StatusBadRequest, "请简单描述一下你昨晚梦到的片段")
+	if len([]rune(req.Content)) < 4 {
+		writeError(w, http.StatusBadRequest, "请简单描述一下你昨晚梦到的片段（至少 4 个字）")
 		return
 	}
 	if strings.TrimSpace(req.Mood) == "" {

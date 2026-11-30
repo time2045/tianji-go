@@ -140,8 +140,8 @@
 
       <div class="form-grid">
         <div class="field">
-          <label>姓名（选填）</label>
-          <input type="text" id="p-name" placeholder="请输入真实姓名或姓氏" maxlength="16" />
+          <label>姓名（必填 · 信息越全越精准）</label>
+          <input type="text" id="p-name" placeholder="请输入真实姓名或常用名" maxlength="16" />
         </div>
 
         <div class="field">
@@ -227,7 +227,7 @@
         <div class="person-box">
           <div class="person-title"><span class="dot gold"></span> 第一位（本人）</div>
           <div class="field">
-            <label>姓名（选填）</label>
+            <label>姓名（必填）</label>
             <input type="text" id="a-name" placeholder="请输入本人真实姓名" maxlength="14" />
           </div>
           <div class="field-inline">
@@ -254,7 +254,7 @@
         <div class="person-box">
           <div class="person-title"><span class="dot crimson"></span> 第二位（对方）</div>
           <div class="field">
-            <label>姓名（选填）</label>
+            <label>姓名（必填）</label>
             <input type="text" id="b-name" placeholder="请输入对方真实姓名" maxlength="14" />
           </div>
           <div class="field-inline">
@@ -354,7 +354,7 @@
             <div class="person-box">
               <div class="person-title"><span class="dot gold"></span> 第一位（本人）</div>
               <div class="field">
-                <label>姓名（选填）</label>
+                <label>姓名（必填）</label>
                 <input type="text" id="cm-a-name" placeholder="请输入本人姓名" maxlength="14" />
               </div>
               <div class="field">
@@ -381,7 +381,7 @@
             <div class="person-box">
               <div class="person-title"><span class="dot crimson"></span> 第二位（对方）</div>
               <div class="field">
-                <label>姓名（选填）</label>
+                <label>姓名（必填）</label>
                 <input type="text" id="cm-b-name" placeholder="请输入对方姓名" maxlength="14" />
               </div>
               <div class="field">
@@ -1061,6 +1061,7 @@ LLM_MODEL=deepseek-chat</pre>
   </div>
 
   <button type="button" id="btn-back-top" class="back-top-btn hidden" aria-label="回到顶部" title="回到顶部">↑</button>
+  <div id="app-toast" class="app-toast" role="alert" aria-live="polite"></div>
 
   <script src="/js/share-card.js"></script>
   <script src="/js/app.js"></script>

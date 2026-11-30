@@ -132,6 +132,27 @@
       .replace(/"/g, '&quot;');
   }
 
+  let appToastTimer = null;
+  function showAppToast(msg, isErr = true) {
+    const el = $('app-toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.toggle('is-err', !!isErr);
+    el.classList.add('show');
+    clearTimeout(appToastTimer);
+    appToastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+  }
+
+  function warnInput(inputId, msg) {
+    showAppToast(msg, true);
+    const el = $(inputId);
+    if (el) {
+      el.classList.add('input-invalid');
+      el.focus();
+      setTimeout(() => el.classList.remove('input-invalid'), 1800);
+    }
+  }
+
   function clearCurrentResults() {
     state.currentChart = null;
     state.currentDaily = null;
@@ -1014,9 +1035,14 @@
 
   async function runPersonalReading() {
     if (state.streaming) return;
+    const pName = $('p-name').value.trim();
+    if (!pName) {
+      warnInput('p-name', '请填写姓名（姓名与生辰同参，推演更精准）');
+      return;
+    }
     const pHour = parseInt($('p-hour').value, 10);
     const payload = {
-      name: $('p-name').value.trim(),
+      name: pName,
       gender: getGroupValue('p-gender'),
       calendar_type: getGroupValue('p-cal'),
       year: parseInt($('p-year').value, 10),
@@ -1074,12 +1100,22 @@
 
   async function runHepanReading() {
     if (state.streaming) return;
+    const nameA = $('a-name').value.trim();
+    const nameB = $('b-name').value.trim();
+    if (!nameA) {
+      warnInput('a-name', '请填写第一位（本人）的姓名');
+      return;
+    }
+    if (!nameB) {
+      warnInput('b-name', '请填写第二位（对方）的姓名，若不知道 TA 生日可点下方「邀 TA 来测」');
+      return;
+    }
     const aHour = parseInt($('a-hour').value, 10);
     const bHour = parseInt($('b-hour').value, 10);
     const payload = {
       relation: getPillValue('h-relation-group'),
       person_a: {
-        name: $('a-name').value.trim() || '我',
+        name: nameA,
         gender: getGroupValue('a-gender'),
         calendar_type: getGroupValue('a-cal'),
         year: parseInt($('a-year').value, 10),
@@ -1090,7 +1126,7 @@
         minute: 0,
       },
       person_b: {
-        name: $('b-name').value.trim() || 'TA',
+        name: nameB,
         gender: getGroupValue('b-gender'),
         calendar_type: getGroupValue('b-cal'),
         year: parseInt($('b-year').value, 10),
@@ -1101,6 +1137,12 @@
         minute: 0,
       },
     };
+    const pa = payload.person_a, pb = payload.person_b;
+    if (pa.name === pb.name && pa.gender === pb.gender && pa.calendar_type === pb.calendar_type &&
+        pa.year === pb.year && pa.month === pb.month && pa.day === pb.day && pa.hour === pb.hour) {
+      warnInput('b-name', '双方姓名与生辰完全一致，请核对第二位的资料');
+      return;
+    }
 
     prepareReadingUI('btn-hepan-submit');
     try {
@@ -1297,6 +1339,16 @@
     const mode = getGroupValue('c-mode') || 'personal';
     const withBazi = mode === 'personal' && $('c-with-bazi').checked;
     const isMatch = mode === 'match';
+    if (isMatch) {
+      if (!$('cm-a-name').value.trim()) {
+        warnInput('cm-a-name', '请填写第一位（本人）的姓名');
+        return;
+      }
+      if (!$('cm-b-name').value.trim()) {
+        warnInput('cm-b-name', '请填写第二位（对方）的姓名，若不知道 TA 生日可点下方「邀 TA 来测」');
+        return;
+      }
+    }
     const payload = {
       mode,
       name: isMatch ? $('cm-a-name').value.trim() : $('c-name').value.trim(),
@@ -1397,6 +1449,14 @@
 
   async function runTarotDraw(fromHandPick = false) {
     if (state.streaming) return;
+    const q = $('t-question').value.trim();
+    if (q.length < 2) {
+      if (fromHandPick) resetTarotPickStage();
+      warnInput('t-question', '请先输入你想占卜的具体问题（至少 2 个字，越具体解牌越准）');
+      return;
+    }
+    state.streaming = true;
+    $('btn-tarot-submit').disabled = true;
     if (!fromHandPick) {
       resetTarotPickStage();
       const cards = Array.from(document.querySelectorAll('#tarot-pick-stage .tarot-back-card'));
@@ -1503,6 +1563,26 @@
 
   async function runDivinationCast() {
     if (state.streaming) return;
+    const q = $('d-question').value.trim();
+    if (q.length < 2) {
+      warnInput('d-question', '请先输入心中所问之事（至少 2 个字，越具体断卦越准）');
+      return;
+    }
+    const mode = getGroupValue('d-mode');
+    if (mode === 'number') {
+      const n1 = parseInt($('d-num1').value, 10) || 0;
+      const n2 = parseInt($('d-num2').value, 10) || 0;
+      if (n1 <= 0) {
+        warnInput('d-num1', '报数起卦请输入第一个正整数（如 7）');
+        return;
+      }
+      if (n2 <= 0) {
+        warnInput('d-num2', '报数起卦请输入第二个正整数（如 12）');
+        return;
+      }
+    }
+    state.streaming = true;
+    $('btn-divination-submit').disabled = true;
     const coinStage = $('coin-stage');
     if (coinStage) {
       coinStage.classList.remove('is-tossing');
@@ -1578,6 +1658,8 @@
 
   async function runLotDraw() {
     if (state.streaming) return;
+    state.streaming = true;
+    $('btn-lot-submit').disabled = true;
     const tube = $('lot-tube-wrap');
     const tip = $('lot-ritual-tip');
     if (tube) {
@@ -1794,8 +1876,8 @@
   async function runDreamAnalyze() {
     if (state.streaming) return;
     const content = $('dr-content').value.trim();
-    if (!content) {
-      $('dr-content').focus();
+    if (content.length < 4) {
+      warnInput('dr-content', '请简单描述一下你昨晚梦到的片段（至少 4 个字，越详细破译越准）');
       return;
     }
     const payload = {
