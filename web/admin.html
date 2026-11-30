@@ -209,7 +209,7 @@
 
       <div class="admin-view-tabs">
         <button type="button" class="admin-vtab active" data-view="records">✦ 测算业务记录</button>
-        <button type="button" class="admin-vtab" data-view="access">◈ 访问请求日志（异步）</button>
+        <button type="button" class="admin-vtab" data-view="access">◈ 访问请求日志</button>
       </div>
 
       <div id="view-records">
@@ -748,6 +748,13 @@
         if (allChk) allChk.checked = accList.length > 0 && accList.every((x) => accSelected.has(x.id));
       }
 
+      function fmtDur(ms) {
+        const n = Number(ms) || 0;
+        if (n <= 0) return '<1ms';
+        if (n >= 1000) return `${(n / 1000).toFixed(2)}s`;
+        return `${n}ms`;
+      }
+
       async function loadAccessLogs(page) {
         if (typeof page === 'number') accPage = page;
         const botMode = $('acc-filter-bot').value;
@@ -760,7 +767,7 @@
           <div class="stat-card"><div class="stat-k">累计访问日志</div><div class="stat-v">${st.total_count || 0}</div></div>
           <div class="stat-card"><div class="stat-k">今日真实请求</div><div class="stat-v">${st.today_human_count || 0}</div></div>
           <div class="stat-card"><div class="stat-k">今日探针 / 定时保活</div><div class="stat-v">${st.today_bot_count || 0}</div></div>
-          <div class="stat-card"><div class="stat-k">今日平均耗时</div><div class="stat-v">${st.avg_duration_ms || 0}ms</div></div>
+          <div class="stat-card"><div class="stat-k">今日平均耗时</div><div class="stat-v">${fmtDur(st.avg_duration_ms)}</div></div>
         `;
         accList = data.logs || [];
         const total = data.total || 0;
@@ -793,7 +800,7 @@
             <td style="white-space:nowrap;">${esc(r.created_at)}</td>
             <td>${badge}</td>
             <td style="max-width:240px;word-break:break-all;"><strong style="color:#f5e1a4;">${esc(r.method)}</strong> ${esc(fullPath)}</td>
-            <td style="white-space:nowrap;"><span class="${statusCls}">${r.status_code}</span> · ${r.duration_ms}ms</td>
+            <td style="white-space:nowrap;"><span class="${statusCls}">${r.status_code}</span> · ${fmtDur(r.duration_ms)}</td>
             <td style="white-space:nowrap;">${esc(r.ip)}${r.ip_location ? `<span class="sub-line">${esc(r.ip_location)}</span>` : ''}${r.source ? `<span class="sub-line" style="color:#d4af37;">渠道: ${esc(r.source)}</span>` : ''}</td>
             <td style="white-space:nowrap;">${esc(r.browser)}${r.visitor_id ? `<span class="sub-line">${esc(r.visitor_id.slice(0, 14))}</span>` : ''}</td>
             <td style="white-space:nowrap;"><button type="button" class="btn-mini-export" data-idx="${idx}" data-act="acc-view">详情</button></td>
@@ -822,7 +829,7 @@
             $('detail-title').textContent = `访问日志 #${r.id} · ${r.is_bot ? (r.bot_label || '探针') : '真实用户'}`;
             $('detail-body').innerHTML = `
               <div class="metric-k">请求路径与耗时</div>
-              <div class="detail-pre">${esc(r.method)} ${esc(r.path)}${r.query ? '?' + esc(r.query) : ''}\n状态码: ${r.status_code} | 耗时: ${r.duration_ms}ms | 时间: ${esc(r.created_at)}</div>
+              <div class="detail-pre">${esc(r.method)} ${esc(r.path)}${r.query ? '?' + esc(r.query) : ''}\n状态码: ${r.status_code} | 耗时: ${fmtDur(r.duration_ms)} | 时间: ${esc(r.created_at)}</div>
               <div class="metric-k">网络与来源</div>
               <div class="detail-pre">IP: ${esc(r.ip)} (${esc(r.ip_location || '—')})\n渠道: ${esc(r.source || '自然流量')} | 访客ID: ${esc(r.visitor_id || '—')}\nReferer: ${esc(r.referer || '直接访问')}</div>
               <div class="metric-k">User-Agent</div>

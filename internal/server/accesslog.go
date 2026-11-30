@@ -195,13 +195,19 @@ func (s *Server) withAccessLog(next http.Handler) http.Handler {
 			q = q[:256]
 		}
 
+		elapsed := time.Since(startedAt)
+		durMs := elapsed.Milliseconds()
+		if durMs == 0 && elapsed > 0 {
+			durMs = 1
+		}
+
 		s.accessLog.Enqueue(store.AccessLog{
 			CreatedAt:  time.Now().In(time.FixedZone("CST", 8*3600)).Format("2006-01-02 15:04:05"),
 			Method:     r.Method,
 			Path:       r.URL.Path,
 			Query:      q,
 			StatusCode: rec.status,
-			DurationMs: time.Since(startedAt).Milliseconds(),
+			DurationMs: durMs,
 			IP:         ip,
 			IPLocation: loc,
 			Browser:    store.ParseBrowser(ua),
