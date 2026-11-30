@@ -69,10 +69,10 @@
     <header class="hero">
       <div class="hero-badge">
         <span class="seal">观星</span>
-        <span class="badge-text">传统子平八字 · 天文节气排盘 · 公益免费</span>
+        <span class="badge-text">天文节气排盘 · 公益免费</span>
       </div>
       <h1 class="hero-title">五行算命大师</h1>
-      <p class="hero-sub">精准四柱排盘 × 东方命理美学，读懂你的天赋底色、每日运势与缘分契合</p>
+      <p class="hero-sub">精准四柱排盘 · 读懂天赋、运势与缘分</p>
 
       <!-- 模式切换（四大极简主入口：移动端单行4列零折行） -->
       <nav class="mode-tabs mode-tabs-4" role="tablist">
@@ -140,12 +140,12 @@
 
       <div class="form-grid">
         <div class="field">
-          <label>姓名（必填 · 信息越全越精准）</label>
-          <input type="text" id="p-name" placeholder="请输入真实姓名或常用名" maxlength="16" />
+          <label>姓名 <span class="req-star" title="必填">*</span></label>
+          <input type="text" id="p-name" placeholder="请输入姓名" maxlength="16" />
         </div>
 
         <div class="field">
-          <label>性别（决定大运顺逆）</label>
+          <label>性别</label>
           <div class="segmented" data-group="p-gender">
             <button type="button" class="seg-btn active" data-value="female">坤造 · 女</button>
             <button type="button" class="seg-btn" data-value="male">乾造 · 男</button>
@@ -153,10 +153,10 @@
         </div>
 
         <div class="field">
-          <label>历法类型</label>
+          <label>历法</label>
           <div class="segmented" data-group="p-cal">
-            <button type="button" class="seg-btn active" data-value="solar">公历（阳历）</button>
-            <button type="button" class="seg-btn" data-value="lunar">农历（阴历）</button>
+            <button type="button" class="seg-btn active" data-value="solar">公历</button>
+            <button type="button" class="seg-btn" data-value="lunar">农历</button>
           </div>
         </div>
 
@@ -183,7 +183,7 @@
         </div>
 
         <div class="field field-full">
-          <label>最想重点了解（八大专项）</label>
+          <label>重点关注</label>
           <div class="pill-group" id="p-focus-group">
             <button type="button" class="pill active" data-value="综合">全盘精批</button>
             <button type="button" class="pill" data-value="事业财运">事业搞钱</button>
@@ -211,7 +211,7 @@
       <div class="card-corner br"></div>
 
       <div class="hepan-relation-bar">
-        <label>你们当前的关系</label>
+        <label>当前关系</label>
         <div class="pill-group" id="h-relation-group">
           <button type="button" class="pill active" data-value="初识心动">初识心动</button>
           <button type="button" class="pill" data-value="暧昧升温">暧昧升温</button>
@@ -227,8 +227,8 @@
         <div class="person-box">
           <div class="person-title"><span class="dot gold"></span> 第一位（本人）</div>
           <div class="field">
-            <label>姓名（必填）</label>
-            <input type="text" id="a-name" placeholder="请输入本人真实姓名" maxlength="14" />
+            <label>姓名 <span class="req-star" title="必填">*</span></label>
+            <input type="text" id="a-name" placeholder="本人姓名" maxlength="14" />
           </div>
           <div class="field-inline">
             <div class="segmented small" data-group="a-gender">
@@ -254,8 +254,8 @@
         <div class="person-box">
           <div class="person-title"><span class="dot crimson"></span> 第二位（对方）</div>
           <div class="field">
-            <label>姓名（必填）</label>
-            <input type="text" id="b-name" placeholder="请输入对方真实姓名" maxlength="14" />
+            <label>姓名 <span class="req-star" title="必填">*</span></label>
+            <input type="text" id="b-name" placeholder="对方姓名" maxlength="14" />
           </div>
           <div class="field-inline">
             <div class="segmented small" data-group="b-gender">
@@ -283,7 +283,7 @@
         <span>双盘合参 · 测算缘分契合度</span>
       </button>
       <div class="invite-cta-row">
-        <button type="button" id="btn-invite-hepan" class="btn-invite-link">💌 不知道 TA 生日？先填第一位资料，生成专属链接邀 TA 来测</button>
+        <button type="button" id="btn-invite-hepan" class="btn-invite-link">✦ 生成专属链接 · 邀 TA 来测</button>
       </div>
     </section>
 
@@ -305,13 +305,13 @@
 
         <!-- 个人星座子区 -->
         <div class="field field-full" id="c-personal-signs">
-          <label>点击选择你的太阳星座（无需生日也能直接测）</label>
+          <label>选择星座</label>
           <div class="zodiac-grid" id="c-sign-grid"></div>
         </div>
 
         <div class="field c-only-personal">
-          <label>姓名（选填）</label>
-          <input type="text" id="c-name" placeholder="请输入姓名或姓氏" maxlength="16" />
+          <label>姓名</label>
+          <input type="text" id="c-name" placeholder="选填" maxlength="16" />
         </div>
 
         <div class="field c-only-personal">
@@ -337,8 +337,8 @@
             <input type="checkbox" id="c-with-bazi" />
             <span class="switch-track"><span class="switch-thumb"></span></span>
             <span class="switch-text">
-              <strong>结合出生日期 · 解锁「八字五行 × 星座」双重视角</strong>
-              <span class="switch-hint">（选填，可自动识别星座）</span>
+              <strong>结合生辰八字双维分析</strong>
+              <span class="switch-hint">自动匹配星座</span>
             </span>
           </label>
           <div id="c-birth-wrap" class="date-row hidden" style="margin-top:8px;">
@@ -354,8 +354,8 @@
             <div class="person-box">
               <div class="person-title"><span class="dot gold"></span> 第一位（本人）</div>
               <div class="field">
-                <label>姓名（必填）</label>
-                <input type="text" id="cm-a-name" placeholder="请输入本人姓名" maxlength="14" />
+                <label>姓名 <span class="req-star" title="必填">*</span></label>
+                <input type="text" id="cm-a-name" placeholder="本人姓名" maxlength="14" />
               </div>
               <div class="field">
                 <label>性别</label>
@@ -381,8 +381,8 @@
             <div class="person-box">
               <div class="person-title"><span class="dot crimson"></span> 第二位（对方）</div>
               <div class="field">
-                <label>姓名（必填）</label>
-                <input type="text" id="cm-b-name" placeholder="请输入对方姓名" maxlength="14" />
+                <label>姓名 <span class="req-star" title="必填">*</span></label>
+                <input type="text" id="cm-b-name" placeholder="对方姓名" maxlength="14" />
               </div>
               <div class="field">
                 <label>性别</label>
@@ -423,7 +423,7 @@
         <span>观星起盘 · 解锁专属星语</span>
       </button>
       <div class="invite-cta-row c-only-match hidden">
-        <button type="button" id="btn-invite-conmatch" class="btn-invite-link">💌 邀 TA 测星座配对：先填第一位信息，复制专属邀请链接发给 TA</button>
+        <button type="button" id="btn-invite-conmatch" class="btn-invite-link">✦ 生成专属链接 · 邀 TA 测配对</button>
       </div>
     </section>
 
@@ -436,7 +436,7 @@
 
       <div class="form-grid">
         <div class="field field-full">
-          <label>占卜主题（22 张大阿卡纳 · 时间之流三张牌阵）</label>
+          <label>占卜主题</label>
           <div class="pill-group" id="t-cat-group">
             <button type="button" class="pill active" data-value="综合抉择">综合抉择</button>
             <button type="button" class="pill" data-value="感情关系">感情关系</button>
@@ -446,22 +446,17 @@
         </div>
 
         <div class="field">
-          <label>你的称呼（选填）</label>
-          <input type="text" id="t-name" placeholder="如：林青云 / 有缘人" maxlength="16" />
+          <label>称呼</label>
+          <input type="text" id="t-name" placeholder="选填" maxlength="16" />
         </div>
 
         <div class="field">
-          <label>牌阵说明</label>
-          <div class="tarot-hint-box">静心默念问题，系统将为你洗牌并随机抽取「过去 · 现在 · 未来」三张大阿卡纳（含正/逆位）</div>
+          <label>心中所问 <span class="req-star" title="必填">*</span></label>
+          <input type="text" id="t-question" placeholder="输入你想占卜的问题" maxlength="100" />
         </div>
 
         <div class="field field-full">
-          <label>心中默念你想占卜的问题（越具体解牌越准）</label>
-          <input type="text" id="t-question" placeholder="例如：我和 TA 接下来的关系走向如何？近期适合开启新计划吗？" maxlength="100" />
-        </div>
-
-        <div class="field field-full">
-          <label>亲手抽取 3 张牌（已选 <strong id="t-picked-count" style="color:var(--gold-bright)">0</strong> / 3，也可直接点下方一键代抽）</label>
+          <label>点选 3 张牌（<strong id="t-picked-count" style="color:var(--gold-bright)">0</strong> / 3）</label>
           <div class="tarot-pick-stage" id="tarot-pick-stage">
             <button type="button" class="tarot-back-card" data-idx="0"><span class="tb-inner"><span class="tb-front">☾</span><span class="tb-flipped">✦</span></span></button>
             <button type="button" class="tarot-back-card" data-idx="1"><span class="tb-inner"><span class="tb-front">☾</span><span class="tb-flipped">✦</span></span></button>
@@ -501,24 +496,24 @@
         </div>
 
         <div class="field field-full">
-          <label>心中默念一件具体的事（越具体断卦越准，无需生辰）</label>
-          <input type="text" id="d-question" placeholder="例如：最近适合跳槽吗？TA 对我是什么心意？这个合作能成吗？" maxlength="100" />
+          <label>所问之事 <span class="req-star" title="必填">*</span></label>
+          <input type="text" id="d-question" placeholder="输入具体想问的事" maxlength="100" />
         </div>
 
         <div class="field">
           <label>起卦方式</label>
           <div class="segmented" data-group="d-mode">
-            <button type="button" class="seg-btn active" data-value="random">心念时间起卦</button>
+            <button type="button" class="seg-btn active" data-value="random">时间起卦</button>
             <button type="button" class="seg-btn" data-value="number">报数起卦</button>
           </div>
         </div>
 
         <div class="field hidden" id="d-numbers-wrap">
-          <label>心中闪过的三个正整数（上卦 · 下卦 · 动爻）</label>
+          <label>报数（上卦 · 下卦 · 动爻） <span class="req-star" title="必填">*</span></label>
           <div class="date-row">
-            <input type="text" id="d-num1" inputmode="numeric" placeholder="数一(如7)" maxlength="4" />
-            <input type="text" id="d-num2" inputmode="numeric" placeholder="数二(如12)" maxlength="4" />
-            <input type="text" id="d-num3" inputmode="numeric" placeholder="数三(选填)" maxlength="4" />
+            <input type="text" id="d-num1" inputmode="numeric" placeholder="数一" maxlength="4" />
+            <input type="text" id="d-num2" inputmode="numeric" placeholder="数二" maxlength="4" />
+            <input type="text" id="d-num3" inputmode="numeric" placeholder="数三" maxlength="4" />
           </div>
         </div>
       </div>
@@ -557,8 +552,8 @@
         </div>
 
         <div class="field field-full">
-          <label>心中默念所求之事（选填，填写后大师将结合签诗为你一对一解签）</label>
-          <input type="text" id="l-question" placeholder="例如：近期心愿能否达成？接下来三个月该注意什么？" maxlength="100" />
+          <label>所求之事</label>
+          <input type="text" id="l-question" placeholder="选填，填写后可针对性解签" maxlength="100" />
         </div>
       </div>
 
@@ -603,8 +598,8 @@
 
       <div class="form-grid">
         <div class="field field-full">
-          <label>心中默念一个让你纠结的问题（例如：要不要发那条消息？这个机会该不该接？）</label>
-          <input type="text" id="ans-question" placeholder="选填，默念在心里也可以，填写后支持请大师深度破译" maxlength="100" />
+          <label>心中所问</label>
+          <input type="text" id="ans-question" placeholder="默念或输入纠结的问题" maxlength="100" />
         </div>
       </div>
 
@@ -712,7 +707,7 @@
         </div>
 
         <div class="field field-full">
-          <label>常见梦境快捷填入（点一下直接带入）</label>
+          <label>常见梦境</label>
           <div class="quick-questions" id="dr-quick-tags" style="margin-bottom:0;">
             <button type="button" class="quick-q" data-dream="梦到前任重新出现，我们像以前一样聊天但醒来很恍惚">梦到前任</button>
             <button type="button" class="quick-q" data-dream="梦到自己掉牙了，没有流血但心里特别慌">梦到掉牙</button>
@@ -724,18 +719,13 @@
         </div>
 
         <div class="field">
-          <label>你的称呼（选填）</label>
-          <input type="text" id="dr-name" placeholder="如：林青云 / 有缘人" maxlength="16" />
+          <label>称呼</label>
+          <input type="text" id="dr-name" placeholder="选填" maxlength="16" />
         </div>
 
         <div class="field">
-          <label>破译方式</label>
-          <div class="tarot-hint-box">融合传统《周公解梦》古法意象与现代潜意识心理分析，温暖破译不恐吓</div>
-        </div>
-
-        <div class="field field-full">
-          <label>简单描述你昨晚梦到的画面或片段</label>
-          <input type="text" id="dr-content" placeholder="例如：昨晚梦到在下大雨的站台遇到很久没见的朋友..." maxlength="200" />
+          <label>梦境片段 <span class="req-star" title="必填">*</span></label>
+          <input type="text" id="dr-content" placeholder="描述昨晚梦到的画面" maxlength="200" />
         </div>
       </div>
 
@@ -1061,7 +1051,10 @@ LLM_MODEL=deepseek-chat</pre>
   </div>
 
   <button type="button" id="btn-back-top" class="back-top-btn hidden" aria-label="回到顶部" title="回到顶部">↑</button>
-  <div id="app-toast" class="app-toast" role="alert" aria-live="polite"></div>
+  <div id="app-toast" class="app-toast" role="alert" aria-live="polite">
+    <span class="app-toast-seal" id="app-toast-seal">✦</span>
+    <span id="app-toast-msg"></span>
+  </div>
 
   <script src="/js/share-card.js"></script>
   <script src="/js/app.js"></script>

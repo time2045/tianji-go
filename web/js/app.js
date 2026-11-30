@@ -136,11 +136,14 @@
   function showAppToast(msg, isErr = true) {
     const el = $('app-toast');
     if (!el) return;
-    el.textContent = msg;
+    const msgEl = $('app-toast-msg');
+    const sealEl = $('app-toast-seal');
+    if (msgEl) msgEl.textContent = msg;
+    if (sealEl) sealEl.textContent = isErr ? '!' : '✦';
     el.classList.toggle('is-err', !!isErr);
     el.classList.add('show');
     clearTimeout(appToastTimer);
-    appToastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    appToastTimer = setTimeout(() => el.classList.remove('show'), 2600);
   }
 
   function warnInput(inputId, msg) {
@@ -1037,7 +1040,7 @@
     if (state.streaming) return;
     const pName = $('p-name').value.trim();
     if (!pName) {
-      warnInput('p-name', '请填写姓名（姓名与生辰同参，推演更精准）');
+      warnInput('p-name', '请填写姓名');
       return;
     }
     const pHour = parseInt($('p-hour').value, 10);
@@ -1103,11 +1106,11 @@
     const nameA = $('a-name').value.trim();
     const nameB = $('b-name').value.trim();
     if (!nameA) {
-      warnInput('a-name', '请填写第一位（本人）的姓名');
+      warnInput('a-name', '请填写第一位姓名');
       return;
     }
     if (!nameB) {
-      warnInput('b-name', '请填写第二位（对方）的姓名，若不知道 TA 生日可点下方「邀 TA 来测」');
+      warnInput('b-name', '请填写对方姓名');
       return;
     }
     const aHour = parseInt($('a-hour').value, 10);
@@ -1341,11 +1344,11 @@
     const isMatch = mode === 'match';
     if (isMatch) {
       if (!$('cm-a-name').value.trim()) {
-        warnInput('cm-a-name', '请填写第一位（本人）的姓名');
+        warnInput('cm-a-name', '请填写第一位姓名');
         return;
       }
       if (!$('cm-b-name').value.trim()) {
-        warnInput('cm-b-name', '请填写第二位（对方）的姓名，若不知道 TA 生日可点下方「邀 TA 来测」');
+        warnInput('cm-b-name', '请填写对方姓名');
         return;
       }
     }
@@ -1452,7 +1455,7 @@
     const q = $('t-question').value.trim();
     if (q.length < 2) {
       if (fromHandPick) resetTarotPickStage();
-      warnInput('t-question', '请先输入你想占卜的具体问题（至少 2 个字，越具体解牌越准）');
+      warnInput('t-question', '请输入占卜问题');
       return;
     }
     state.streaming = true;
@@ -1565,7 +1568,7 @@
     if (state.streaming) return;
     const q = $('d-question').value.trim();
     if (q.length < 2) {
-      warnInput('d-question', '请先输入心中所问之事（至少 2 个字，越具体断卦越准）');
+      warnInput('d-question', '请输入所问之事');
       return;
     }
     const mode = getGroupValue('d-mode');
@@ -1573,11 +1576,11 @@
       const n1 = parseInt($('d-num1').value, 10) || 0;
       const n2 = parseInt($('d-num2').value, 10) || 0;
       if (n1 <= 0) {
-        warnInput('d-num1', '报数起卦请输入第一个正整数（如 7）');
+        warnInput('d-num1', '请输入数一（正整数）');
         return;
       }
       if (n2 <= 0) {
-        warnInput('d-num2', '报数起卦请输入第二个正整数（如 12）');
+        warnInput('d-num2', '请输入数二（正整数）');
         return;
       }
     }
@@ -1877,7 +1880,7 @@
     if (state.streaming) return;
     const content = $('dr-content').value.trim();
     if (content.length < 4) {
-      warnInput('dr-content', '请简单描述一下你昨晚梦到的片段（至少 4 个字，越详细破译越准）');
+      warnInput('dr-content', '请描述梦境片段（至少 4 字）');
       return;
     }
     const payload = {
