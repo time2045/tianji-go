@@ -412,7 +412,7 @@
     ],
     hepan: [
       { mode: 'hepan', label: '❖ 八字合盘' },
-      { mode: 'constellation_match', label: '♥ 星座配对' },
+      { mode: 'constellation_match', label: '✦ 星座配对' },
     ],
     divine: [
       { mode: 'tarot', label: '☾ 韦特塔罗' },
@@ -420,9 +420,9 @@
     ],
     fun: [
       { mode: 'lot', label: '✧ 观星灵签' },
-      { mode: 'answer', label: '📖 答案之书' },
-      { mode: 'blindbox', label: '🎁 今日盲盒' },
-      { mode: 'dream', label: '🌙 周公解梦' },
+      { mode: 'answer', label: '◈ 答案之书' },
+      { mode: 'blindbox', label: '❂ 今日盲盒' },
+      { mode: 'dream', label: '☽ 周公解梦' },
     ],
   };
 
