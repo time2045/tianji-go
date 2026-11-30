@@ -2904,12 +2904,20 @@ select option {
   text-align: center;
 }
 
-/* 必填星号图标（替代“必填/选填”冗长文字） */
+/* 必填极简鎏金小菱形（纯几何绘制，跨平台像素级垂直居中） */
+.field > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .req-star {
-  color: #e05a47;
-  font-weight: 700;
-  margin-left: 3px;
-  font-size: 13px;
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  background: linear-gradient(135deg, #fff0bf, #d4af37);
+  transform: rotate(45deg);
+  box-shadow: 0 0 6px rgba(212, 175, 55, 0.72);
+  flex-shrink: 0;
 }
 
 /* 前台新中式暗黑鎏金玉牌提示框 */
