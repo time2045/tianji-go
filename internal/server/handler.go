@@ -34,13 +34,15 @@ type loginAttempt struct {
 
 // Server HTTP 服务处理器
 type Server struct {
-	cfg         *config.Config
-	llmClient   *llm.Client
-	fallbackLLM *llm.Client
-	store       *store.Store
-	staticFS    fs.FS
-	limiter     *RateLimiter
-	accessLog   *accessLogger
+	cfg          *config.Config
+	llmClient    *llm.Client
+	fallbackLLM  *llm.Client
+	store        *store.Store
+	staticFS     fs.FS
+	limiter      *RateLimiter
+	accessLog    *accessLogger
+	aiCache      *aiResultCache
+	assetVersion string
 
 	authMu   sync.RWMutex
 	sessions map[string]time.Time // token -> expireAt
@@ -56,15 +58,17 @@ func New(cfg *config.Config, st *store.Store, staticFS fs.FS) *Server {
 		fb = llm.NewClient(cfg.LLMFallbackBaseURL, cfg.LLMFallbackAPIKey, cfg.LLMFallbackModel, cfg.LLMProxy)
 	}
 	srv := &Server{
-		cfg:         cfg,
-		llmClient:   llm.NewClient(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel, cfg.LLMProxy),
-		fallbackLLM: fb,
-		store:       st,
-		staticFS:    staticFS,
-		limiter:     NewRateLimiter(cfg.RateLimitPerMin, cfg.RateLimitPerDay),
-		sessions:    make(map[string]time.Time),
-		attempts:    make(map[string]*loginAttempt),
-		geoCache:    make(map[string]string),
+		cfg:          cfg,
+		llmClient:    llm.NewClient(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel, cfg.LLMProxy),
+		fallbackLLM:  fb,
+		store:        st,
+		staticFS:     staticFS,
+		limiter:      NewRateLimiter(cfg.RateLimitPerMin, cfg.RateLimitPerDay),
+		aiCache:      newAIResultCache(120, 30*time.Minute),
+		assetVersion: strconv.FormatInt(time.Now().Unix(), 36),
+		sessions:     make(map[string]time.Time),
+		attempts:     make(map[string]*loginAttempt),
+		geoCache:     make(map[string]string),
 	}
 	srv.accessLog = newAccessLogger(st, srv.lookupIPLocation)
 	return srv
@@ -111,7 +115,16 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("/favicon.ico", s.handleFavicon)
 
 	fileServer := http.FileServer(http.FS(s.staticFS))
-	mux.Handle("/", fileServer)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
+			s.handleIndexPage(w, r)
+			return
+		}
+		if r.URL.Query().Get("v") != "" {
+			w.Header().Set("Cache-Control", "public, max-age=604800")
+		}
+		fileServer.ServeHTTP(w, r)
+	})
 	return withRecovery(withSecurityAndLimit(withCORS(withGzip(s.withAccessLog(mux)))))
 }
 
@@ -821,6 +834,25 @@ func (s *Server) handleFavicon(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
+func (s *Server) injectAssetVersion(html string) string {
+	v := s.assetVersion
+	html = strings.ReplaceAll(html, `href="/css/style.css"`, `href="/css/style.css?v=`+v+`"`)
+	html = strings.ReplaceAll(html, `src="/js/share-card.js"`, `src="/js/share-card.js?v=`+v+`"`)
+	html = strings.ReplaceAll(html, `src="/js/app.js"`, `src="/js/app.js?v=`+v+`"`)
+	return html
+}
+
+func (s *Server) handleIndexPage(w http.ResponseWriter, r *http.Request) {
+	data, err := fs.ReadFile(s.staticFS, "index.html")
+	if err != nil {
+		http.Error(w, "index page not found", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache, must-revalidate")
+	_, _ = w.Write([]byte(s.injectAssetVersion(string(data))))
+}
+
 func (s *Server) handleAdminPage(w http.ResponseWriter, r *http.Request) {
 	data, err := fs.ReadFile(s.staticFS, "admin.html")
 	if err != nil {
@@ -828,7 +860,8 @@ func (s *Server) handleAdminPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write(data)
+	w.Header().Set("Cache-Control", "no-cache, must-revalidate")
+	_, _ = w.Write([]byte(s.injectAssetVersion(string(data))))
 }
 
 func (s *Server) handleAdminLogin(w http.ResponseWriter, r *http.Request) {
@@ -1142,6 +1175,34 @@ func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, 
 		sendEvent(initEvent, initPayload)
 	}
 
+	// 对确定性排盘（八字精批/缘分合盘/十二星座）启用 30 分钟短时缓存，避免相同命盘重复扣费
+	cacheKey := ""
+	if s.aiCache != nil && (initEvent == "chart" || initEvent == "hepan" || initEvent == "constellation") {
+		cacheKey = makeCacheKey(initEvent, messages)
+		if cachedReply, cachedModel, hit := s.aiCache.Get(cacheKey); hit {
+			sendEvent("status", map[string]any{
+				"stage":   "writing",
+				"message": "命盘已推演就绪，大师正在快速落笔...",
+				"model":   cachedModel,
+			})
+			runes := []rune(cachedReply)
+			step := 36
+			for i := 0; i < len(runes); i += step {
+				end := i + step
+				if end > len(runes) {
+					end = len(runes)
+				}
+				sendEvent("delta", map[string]string{"text": string(runes[i:end])})
+				time.Sleep(12 * time.Millisecond)
+			}
+			if recID > 0 {
+				_ = s.store.UpdateAIMetrics(recID, cachedReply, cachedModel+" (缓存)", "成功", 280, len(runes))
+			}
+			sendEvent("done", map[string]any{"ok": true, "rec_id": recID})
+			return
+		}
+	}
+
 	// 公网防刷 IP 限流保护（排盘/抽牌等本地计算照常展示，仅保护大模型额度）
 	if allowed, msg := s.limiter.Allow(clientIP(r)); !allowed {
 		if recID > 0 {
@@ -1240,6 +1301,9 @@ func (s *Server) streamSSE(w http.ResponseWriter, r *http.Request, recID int64, 
 		return
 	}
 
+	if cacheKey != "" && replyChars > 50 {
+		s.aiCache.Set(cacheKey, replyStr, usedModel)
+	}
 	if recID > 0 {
 		_ = s.store.UpdateAIMetrics(recID, replyStr, usedModel, "成功", durationMs, replyChars)
 	}

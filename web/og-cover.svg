@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141622"/>
+      <stop offset="50%" stop-color="#08090F"/>
+      <stop offset="100%" stop-color="#151119"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1200" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C99B3B"/>
+      <stop offset="50%" stop-color="#FFF0BF"/>
+      <stop offset="100%" stop-color="#C99B3B"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="600" cy="315" r="245" stroke="#D4AF37" stroke-opacity="0.16" stroke-width="1.5"/>
+  <circle cx="600" cy="315" r="285" stroke="#D4AF37" stroke-opacity="0.12" stroke-width="1" stroke-dasharray="6 10"/>
+  <rect x="34" y="34" width="1132" height="562" rx="18" stroke="#D4AF37" stroke-opacity="0.52" stroke-width="2"/>
+  <rect x="48" y="48" width="1104" height="534" rx="12" stroke="#D4AF37" stroke-opacity="0.2" stroke-width="1"/>
+  <rect x="558" y="108" width="84" height="44" rx="8" fill="#B83226" stroke="#F5E1A4" stroke-width="1.5"/>
+  <text x="600" y="138" fill="#FCEBD1" font-family="Songti SC, Noto Serif SC, serif" font-size="24" font-weight="bold" text-anchor="middle">观 星</text>
+  <text x="600" y="290" fill="url(#gold)" font-family="Songti SC, Noto Serif SC, serif" font-size="84" font-weight="bold" letter-spacing="10" text-anchor="middle">五行算命大师</text>
+  <text x="600" y="370" fill="#DDD4C0" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="30" letter-spacing="3" text-anchor="middle">精准四柱排盘 · 缘分合盘 · 星座塔罗 · 灵签解梦</text>
+  <line x1="360" y1="430" x2="840" y2="430" stroke="#D4AF37" stroke-opacity="0.35" stroke-width="1.5"/>
+  <text x="600" y="486" fill="#C9BFA8" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="24" letter-spacing="4" text-anchor="middle">✦ 观星阁 · 公益免费 · 东方命理美学 ✦</text>
+</svg>
