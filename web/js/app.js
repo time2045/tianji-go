@@ -1687,8 +1687,7 @@
     const coinStage = $('coin-stage');
     if (coinStage) {
       coinStage.classList.remove('is-tossing');
-      void coinStage.offsetWidth;
-      coinStage.classList.add('is-tossing');
+      requestAnimationFrame(() => coinStage.classList.add('is-tossing'));
       await new Promise((r) => setTimeout(r, 900));
     }
     const payload = {
@@ -1766,8 +1765,7 @@
     if ($('lot-stick-pop')) $('lot-stick-pop').textContent = '灵签';
     if (tube) {
       tube.classList.remove('is-shaking', 'is-popped');
-      void tube.offsetWidth;
-      tube.classList.add('is-shaking');
+      requestAnimationFrame(() => tube.classList.add('is-shaking'));
       if (tip) tip.textContent = '正在摇动鎏金签筒，静候灵签落下...';
       await new Promise((r) => setTimeout(r, 1020));
       tube.classList.remove('is-shaking');
@@ -1833,8 +1831,7 @@
     if ($('book-page-text')) $('book-page-text').textContent = '感应中…';
     if (book) {
       book.classList.remove('is-opening');
-      void book.offsetWidth;
-      book.classList.add('is-opening');
+      requestAnimationFrame(() => book.classList.add('is-opening'));
     }
     if (tip) tip.textContent = '正在感应此刻心念，翻开命运之页...';
 
@@ -1917,8 +1914,7 @@
     if ($('gift-pop-word')) $('gift-pop-word').textContent = '✦';
     if (boxEl) {
       boxEl.classList.remove('is-opening', 'is-opened');
-      void boxEl.offsetWidth;
-      boxEl.classList.add('is-opening');
+      requestAnimationFrame(() => boxEl.classList.add('is-opening'));
     }
     if (tip) tip.textContent = '正在拆开今日专属好运盲盒...';
 
@@ -3494,8 +3490,8 @@
         menu.classList.remove('is-open');
       }
 
-      function positionDesktopMenu() {
-        if (window.innerWidth <= 720) return;
+      function calcDesktopMenuPos() {
+        if (window.innerWidth <= 720) return null;
         const rect = trigger.getBoundingClientRect();
         const menuW = Math.max(rect.width, 130);
         const spaceBelow = window.innerHeight - rect.bottom - 12;
@@ -3508,10 +3504,15 @@
         if (left + menuW > window.innerWidth - 10) {
           left = Math.max(10, window.innerWidth - menuW - 10);
         }
-        menu.style.left = `${left}px`;
-        menu.style.top = `${top}px`;
-        menu.style.width = `${menuW}px`;
-        menu.style.maxHeight = `${maxH}px`;
+        return { left, top, width: menuW, maxH };
+      }
+
+      function applyDesktopMenuPos(pos) {
+        if (!pos) return;
+        menu.style.left = `${pos.left}px`;
+        menu.style.top = `${pos.top}px`;
+        menu.style.width = `${pos.width}px`;
+        menu.style.maxHeight = `${pos.maxH}px`;
       }
 
       function rebuildOptions() {
@@ -3544,13 +3545,13 @@
       trigger.addEventListener('click', (e) => {
         e.stopPropagation();
         const willOpen = !wrap.classList.contains('is-open');
+        const pos = willOpen ? calcDesktopMenuPos() : null;
         closeAllCustomSelects(wrap);
         if (willOpen) {
-          positionDesktopMenu();
+          applyDesktopMenuPos(pos);
           wrap.classList.add('is-open');
           backdrop.classList.add('is-open');
           menu.classList.add('is-open');
-          // 仅设置选项列表内部 scrollTop 居中，绝不触碰主页面滚动
           const cur = listBox.querySelector('.g-select-option.is-selected');
           if (cur) {
             requestAnimationFrame(() => {
