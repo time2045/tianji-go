@@ -3495,22 +3495,35 @@
         const rect = trigger.getBoundingClientRect();
         const menuW = Math.max(rect.width, 130);
         const spaceBelow = window.innerHeight - rect.bottom - 12;
-        const maxH = Math.min(268, Math.max(160, spaceBelow));
-        let top = rect.bottom + 6;
-        if (spaceBelow < 180 && rect.top > spaceBelow) {
-          top = Math.max(10, rect.top - Math.min(268, rect.top - 12) - 6);
-        }
+        const spaceAbove = rect.top - 12;
+        const openUp = spaceBelow < 180 && spaceAbove > spaceBelow;
         let left = rect.left;
         if (left + menuW > window.innerWidth - 10) {
           left = Math.max(10, window.innerWidth - menuW - 10);
         }
-        return { left, top, width: menuW, maxH };
+        if (openUp) {
+          return {
+            left,
+            top: 'auto',
+            bottom: `${Math.round(window.innerHeight - rect.top + 6)}px`,
+            width: menuW,
+            maxH: Math.min(268, Math.max(120, Math.floor(spaceAbove))),
+          };
+        }
+        return {
+          left,
+          top: `${Math.round(rect.bottom + 6)}px`,
+          bottom: 'auto',
+          width: menuW,
+          maxH: Math.min(268, Math.max(120, Math.floor(spaceBelow))),
+        };
       }
 
       function applyDesktopMenuPos(pos) {
         if (!pos) return;
         menu.style.left = `${pos.left}px`;
-        menu.style.top = `${pos.top}px`;
+        menu.style.top = pos.top;
+        menu.style.bottom = pos.bottom;
         menu.style.width = `${pos.width}px`;
         menu.style.maxHeight = `${pos.maxH}px`;
       }
