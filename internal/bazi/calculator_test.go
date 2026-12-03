@@ -142,6 +142,23 @@ func TestUnknownHourAndDivination(t *testing.T) {
 	if box.Keyword == "" || box.LuckyScore < 80 {
 		t.Errorf("今日盲盒结果异常: %+v", box)
 	}
+
+	numRes, err := AnalyzeNumber(NumberRequest{Category: "phone", Value: "13813681988"})
+	if err != nil || numRes.Score < 60 || numRes.ShuliNum <= 0 {
+		t.Errorf("号码吉凶测算异常: %+v, err=%v", numRes, err)
+	}
+	nsRes, err := AnalyzeNameScore(NameScoreRequest{Name: "林青云", Gender: "male"})
+	if err != nil || len(nsRes.Grids) != 5 || nsRes.Score < 65 {
+		t.Errorf("姓名测分异常: %+v, err=%v", nsRes, err)
+	}
+	nmRes, err := AnalyzeNameMatch(NameMatchRequest{NameA: "林青云", NameB: "苏月微", Relation: "暧昧心动"})
+	if err != nil || nmRes.Score < 65 {
+		t.Errorf("姓名速配异常: %+v, err=%v", nmRes, err)
+	}
+	xiuRes, err := AnalyzeStarXiu(StarXiuRequest{Name: "林青云", Year: 1998, Month: 8, Day: 16})
+	if err != nil || xiuRes.Xiu.Name == "" || xiuRes.Xiu.Palace == "" {
+		t.Errorf("本命星宿异常: %+v, err=%v", xiuRes, err)
+	}
 	if got := ConstellationByDate(12, 22).Code; got != "capricorn" {
 		t.Errorf("12月22日应为摩羯座，实际 %s", got)
 	}

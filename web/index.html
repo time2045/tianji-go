@@ -736,6 +736,203 @@
       </button>
     </section>
 
+    <!-- 万能号码测吉凶面板（手机 / QQ / 车牌 / 幸运数字） -->
+    <section id="panel-number" class="card form-card hidden">
+      <div class="card-corner tl"></div>
+      <div class="card-corner tr"></div>
+      <div class="card-corner bl"></div>
+      <div class="card-corner br"></div>
+
+      <div class="form-grid">
+        <div class="field field-full">
+          <label>号码类别</label>
+          <div class="pill-group" id="num-cat-group">
+            <button type="button" class="pill active" data-value="phone">手机号</button>
+            <button type="button" class="pill" data-value="qq">QQ号</button>
+            <button type="button" class="pill" data-value="plate">车牌号</button>
+            <button type="button" class="pill" data-value="lucky">幸运数字</button>
+          </div>
+        </div>
+        <div class="field field-full">
+          <label>号码 <span class="req-star" title="必填" aria-hidden="true"></span></label>
+          <input type="text" id="num-value" placeholder="如：13813681988 / 京A88888 / 888666" maxlength="24" />
+        </div>
+      </div>
+
+      <button type="button" id="btn-number-submit" class="btn-primary">
+        <span class="btn-glow"></span>
+        <span>◈ 立即测算号码吉凶</span>
+      </button>
+
+      <div id="number-result-box" class="fun-result-box hidden">
+        <div class="bb-hero">
+          <div>
+            <div class="bb-date" id="num-res-meta"></div>
+            <div class="bb-keyword" id="num-res-val"></div>
+            <div class="bb-title" id="num-res-shuli"></div>
+          </div>
+          <div class="daily-score-box">
+            <span class="daily-score-num" id="num-res-score">90</span>
+            <span class="score-unit" id="num-res-level">大吉</span>
+          </div>
+        </div>
+        <div class="bb-grid" id="num-res-grid"></div>
+        <div class="daily-quote" id="num-res-advice"></div>
+        <div class="fun-result-actions">
+          <button type="button" id="btn-number-ai" class="btn-send">✦ 请大师深解</button>
+          <button type="button" id="btn-export-number" class="btn-outline">生成号码吉凶签</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 姓名五格测分面板 -->
+    <section id="panel-name-score" class="card form-card hidden">
+      <div class="card-corner tl"></div>
+      <div class="card-corner tr"></div>
+      <div class="card-corner bl"></div>
+      <div class="card-corner br"></div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label>姓名 <span class="req-star" title="必填" aria-hidden="true"></span></label>
+          <input type="text" id="ns-name" placeholder="输入 2~6 字姓名或网名" maxlength="8" />
+        </div>
+        <div class="field">
+          <label>性别</label>
+          <div class="segmented" data-group="ns-gender">
+            <button type="button" class="seg-btn active" data-value="female">女</button>
+            <button type="button" class="seg-btn" data-value="male">男</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="btn-ns-submit" class="btn-primary">
+        <span class="btn-glow"></span>
+        <span>✦ 五格三才 · 姓名打分</span>
+      </button>
+
+      <div id="ns-result-box" class="fun-result-box hidden">
+        <div class="bb-hero">
+          <div>
+            <div class="bb-date" id="ns-res-sancai"></div>
+            <div class="bb-keyword" id="ns-res-name"></div>
+            <div class="bb-title" id="ns-res-level"></div>
+          </div>
+          <div class="daily-score-box">
+            <span class="daily-score-num" id="ns-res-score">92</span>
+            <span class="score-unit">/ 100 综合分</span>
+          </div>
+        </div>
+        <div class="bb-grid" id="ns-res-grid"></div>
+        <div class="daily-quote" id="ns-res-summary"></div>
+        <div class="fun-result-actions">
+          <button type="button" id="btn-ns-ai" class="btn-send">✦ 请大师深解</button>
+          <button type="button" id="btn-export-ns" class="btn-outline">生成姓名评分签</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 姓名缘分速配面板 -->
+    <section id="panel-name-match" class="card form-card hidden">
+      <div class="card-corner tl"></div>
+      <div class="card-corner tr"></div>
+      <div class="card-corner bl"></div>
+      <div class="card-corner br"></div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label>第一位姓名 <span class="req-star" title="必填" aria-hidden="true"></span></label>
+          <input type="text" id="nm-a" placeholder="本人姓名" maxlength="8" />
+        </div>
+        <div class="field">
+          <label>第二位姓名 <span class="req-star" title="必填" aria-hidden="true"></span></label>
+          <input type="text" id="nm-b" placeholder="对方姓名" maxlength="8" />
+        </div>
+        <div class="field field-full">
+          <label>当前关系</label>
+          <div class="pill-group" id="nm-rel-group">
+            <button type="button" class="pill active" data-value="暧昧心动">暧昧心动</button>
+            <button type="button" class="pill" data-value="恋爱伴侣">恋爱伴侣</button>
+            <button type="button" class="pill" data-value="挚友闺蜜">挚友闺蜜</button>
+            <button type="button" class="pill" data-value="事业搭档">事业搭档</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="btn-nm-submit" class="btn-primary">
+        <span class="btn-glow"></span>
+        <span>❖ 2 秒速测 · 姓名缘分值</span>
+      </button>
+
+      <div id="nm-result-box" class="fun-result-box hidden">
+        <div class="bb-hero">
+          <div>
+            <div class="bb-date" id="nm-res-rel"></div>
+            <div class="bb-keyword" id="nm-res-pair"></div>
+            <div class="bb-title" id="nm-res-type"></div>
+          </div>
+          <div class="daily-score-box">
+            <span class="daily-score-num" id="nm-res-score">93</span>
+            <span class="score-unit">/ 100 缘分值</span>
+          </div>
+        </div>
+        <div class="bb-grid" id="nm-res-grid"></div>
+        <div class="daily-quote" id="nm-res-advice"></div>
+        <div class="fun-result-actions">
+          <button type="button" id="btn-nm-ai" class="btn-send">✦ 请大师深解</button>
+          <button type="button" id="btn-export-nm" class="btn-outline">生成姓名缘分签</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 东方二十八星宿 · 本命星宿面板 -->
+    <section id="panel-star-xiu" class="card form-card hidden">
+      <div class="card-corner tl"></div>
+      <div class="card-corner tr"></div>
+      <div class="card-corner bl"></div>
+      <div class="card-corner br"></div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label>姓名 <span class="req-star" title="必填" aria-hidden="true"></span></label>
+          <input type="text" id="xiu-name" placeholder="请输入姓名" maxlength="16" />
+        </div>
+        <div class="field">
+          <label>公历生日</label>
+          <div class="date-row">
+            <select id="xiu-year"></select>
+            <select id="xiu-month"></select>
+            <select id="xiu-day"></select>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="btn-xiu-submit" class="btn-primary">
+        <span class="btn-glow"></span>
+        <span>❂ 揭晓东方二十八本命星宿</span>
+      </button>
+
+      <div id="xiu-result-box" class="fun-result-box hidden">
+        <div class="bb-hero">
+          <div>
+            <div class="bb-date" id="xiu-res-palace"></div>
+            <div class="bb-keyword" id="xiu-res-name"></div>
+            <div class="bb-title" id="xiu-res-keys"></div>
+          </div>
+          <div class="daily-score-box">
+            <span class="daily-score-num" id="xiu-res-beast" style="font-size:24px;">青龙</span>
+            <span class="score-unit" id="xiu-res-elem">属木</span>
+          </div>
+        </div>
+        <div class="bb-grid" id="xiu-res-grid"></div>
+        <div class="daily-quote" id="xiu-res-tip"></div>
+        <div class="fun-result-actions">
+          <button type="button" id="btn-xiu-ai" class="btn-send">✦ 请大师深解</button>
+          <button type="button" id="btn-export-xiu" class="btn-outline">生成本命星宿签</button>
+        </div>
+      </div>
+    </section>
+
     <!-- 结果展示区域 -->
     <main id="result-area" class="result-area hidden">
       <!-- 个人命盘卡片 -->

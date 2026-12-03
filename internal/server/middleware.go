@@ -125,6 +125,7 @@ func withGzip(next http.Handler) http.Handler {
 			p == "/api/lot/draw" ||
 			p == "/api/fun/answer-book/interpret" ||
 			p == "/api/fun/dream" ||
+			p == "/api/fun/deep-interpret" ||
 			p == "/api/chat" ||
 			p == "/api/admin/export" {
 			next.ServeHTTP(w, r)

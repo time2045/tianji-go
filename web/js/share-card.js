@@ -1336,6 +1336,66 @@ window.ShareCard = (function () {
     ctx.fillText(signature || '观星阁 · 周公解梦 × 潜意识破译', W / 2, H - 64);
   }
 
+  // 通用古风趣味签图（号码吉凶 / 姓名测分 / 姓名速配 / 本命星宿，750 x 1280）
+  function renderFunPosterCard(canvas, meta, signature) {
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    drawBackground(ctx);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#D4AF37';
+    ctx.font = '22px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillText(meta.banner || '观 星 阁 · 专 属 灵 签', W / 2, 106);
+
+    if (meta.badge) {
+      ctx.fillStyle = '#B83226';
+      ctx.fillRect(W / 2 - 76, 140, 152, 44);
+      ctx.fillStyle = '#FCEBD1';
+      ctx.font = 'bold 23px "Noto Serif SC", serif';
+      ctx.fillText(meta.badge, W / 2, 171);
+    }
+
+    ctx.fillStyle = '#FFF0BF';
+    ctx.font = 'bold 54px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillText(meta.title || '', W / 2, 268);
+
+    ctx.fillStyle = '#C9BFA8';
+    ctx.font = '22px "PingFang SC", sans-serif';
+    ctx.fillText(meta.sub || '', W / 2, 322);
+
+    const rows = meta.rows || [];
+    let y = 378;
+    rows.slice(0, 4).forEach(([k, v]) => {
+      ctx.fillStyle = 'rgba(212, 175, 55, 0.08)';
+      ctx.fillRect(68, y, W - 136, 98);
+      ctx.strokeStyle = 'rgba(212, 175, 55, 0.28)';
+      ctx.strokeRect(68, y, W - 136, 98);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#D4AF37';
+      ctx.font = 'bold 20px "Noto Serif SC", serif';
+      ctx.fillText(`✦ ${k}`, 92, y + 36);
+      ctx.fillStyle = '#EDE6D6';
+      ctx.font = '21px "PingFang SC", sans-serif';
+      wrapText(ctx, v || '', 92, y + 70, W - 184, 28, 1);
+      y += 114;
+    });
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.11)';
+    ctx.fillRect(68, 868, W - 136, 186);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.42)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(68, 868, W - 136, 186);
+    ctx.fillStyle = '#F5E1A4';
+    ctx.font = 'italic 25px "Noto Serif SC", serif';
+    wrapText(ctx, `「 ${meta.quote || ''} 」`, W / 2, 944, W - 184, 40, 3);
+
+    ctx.fillStyle = '#9E947E';
+    ctx.font = '21px sans-serif';
+    ctx.fillText(signature || '观星阁 · 五行算命大师', W / 2, H - 64);
+  }
+
   return {
     renderPersonal,
     renderHepan,
@@ -1347,6 +1407,7 @@ window.ShareCard = (function () {
     renderAnswerBookCard,
     renderBlindBoxCard,
     renderDreamCard,
+    renderFunPosterCard,
     renderReadingPoster,
     drawQRWatermark,
   };

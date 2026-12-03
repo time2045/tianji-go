@@ -106,6 +106,10 @@
     currentAnswer: null,
     currentBlindBox: null,
     currentDream: null,
+    currentNumber: null,
+    currentNameScore: null,
+    currentNameMatch: null,
+    currentStarXiu: null,
     homeDailyChart: null,
     homeDailyData: null,
     tarotPicked: [],
@@ -433,14 +437,18 @@
     mingli: [
       { mode: 'personal', label: '✦ 八字精批' },
       { mode: 'constellation', label: '★ 十二星座' },
+      { mode: 'name_score', label: '◈ 姓名测分' },
+      { mode: 'star_xiu', label: '❂ 本命星宿' },
     ],
     hepan: [
       { mode: 'hepan', label: '❖ 八字合盘' },
       { mode: 'constellation_match', label: '✦ 星座配对' },
+      { mode: 'name_match', label: '◈ 姓名速配' },
     ],
     divine: [
       { mode: 'tarot', label: '☾ 韦特塔罗' },
       { mode: 'divination', label: '☯ 周易起卦' },
+      { mode: 'number', label: '◈ 号码吉凶' },
     ],
     fun: [
       { mode: 'lot', label: '✧ 观星灵签' },
@@ -477,6 +485,10 @@
     $('panel-answer').classList.toggle('hidden', mode !== 'answer');
     $('panel-blindbox').classList.toggle('hidden', mode !== 'blindbox');
     $('panel-dream').classList.toggle('hidden', mode !== 'dream');
+    $('panel-number').classList.toggle('hidden', mode !== 'number');
+    $('panel-name-score').classList.toggle('hidden', mode !== 'name_score');
+    $('panel-name-match').classList.toggle('hidden', mode !== 'name_match');
+    $('panel-star-xiu').classList.toggle('hidden', mode !== 'star_xiu');
 
     const hasRes =
       (mode === 'personal' && state.currentChart) ||
@@ -486,7 +498,8 @@
       (mode === 'divination' && state.currentDivination) ||
       (mode === 'lot' && state.currentLot) ||
       (mode === 'dream' && state.currentDream) ||
-      (mode === 'answer' && state.currentAnswer && state.aiText);
+      (mode === 'answer' && state.currentAnswer && state.aiText) ||
+      ((mode === 'number' || mode === 'name_score' || mode === 'name_match' || mode === 'star_xiu') && state.aiText && state.currentContext);
     $('result-area').classList.toggle('hidden', !hasRes);
     syncBackToTop();
   }
@@ -586,6 +599,14 @@
     $('btn-blindbox-submit').addEventListener('click', runBlindBox);
     $('btn-blindbox-again').addEventListener('click', runBlindBox);
     $('btn-dream-submit').addEventListener('click', runDreamAnalyze);
+    $('btn-number-submit').addEventListener('click', runNumberAnalyze);
+    $('btn-number-ai').addEventListener('click', () => runExtraFunDeep('number', 'btn-number-ai'));
+    $('btn-ns-submit').addEventListener('click', runNameScore);
+    $('btn-ns-ai').addEventListener('click', () => runExtraFunDeep('name_score', 'btn-ns-ai'));
+    $('btn-nm-submit').addEventListener('click', runNameMatch);
+    $('btn-nm-ai').addEventListener('click', () => runExtraFunDeep('name_match', 'btn-nm-ai'));
+    $('btn-xiu-submit').addEventListener('click', runStarXiu);
+    $('btn-xiu-ai').addEventListener('click', () => runExtraFunDeep('star_xiu', 'btn-xiu-ai'));
     $('btn-run-naming').addEventListener('click', runNamingReading);
     $('btn-invite-hepan').addEventListener('click', copyHepanInviteLink);
     $('btn-invite-conmatch').addEventListener('click', copyConMatchInviteLink);
@@ -687,6 +708,10 @@
     $('btn-export-answer').addEventListener('click', () => openShareModal('answer'));
     $('btn-export-blindbox').addEventListener('click', () => openShareModal('blindbox'));
     $('btn-export-dream').addEventListener('click', () => openShareModal('dream'));
+    $('btn-export-number').addEventListener('click', () => openShareModal('number'));
+    $('btn-export-ns').addEventListener('click', () => openShareModal('name_score'));
+    $('btn-export-nm').addEventListener('click', () => openShareModal('name_match'));
+    $('btn-export-xiu').addEventListener('click', () => openShareModal('star_xiu'));
     $('btn-export-reading').addEventListener('click', () => openShareModal('reading'));
     $('btn-export-naming').addEventListener('click', () => openShareModal('naming'));
     $('btn-export-chat-all').addEventListener('click', () => openShareModal('chat_all'));
@@ -1948,6 +1973,238 @@
     }
   }
 
+  // --- 四大轻量高趣味测算（纯后端秒出 + 按需大师深解）---
+  async function runNumberAnalyze() {
+    const val = $('num-value').value.trim();
+    if (!val) {
+      warnInput('num-value', '请输入号码');
+      return;
+    }
+    const btn = $('btn-number-submit');
+    btn.disabled = true;
+    try {
+      const resp = await fetch('/api/fun/number', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, getClientMetaHeaders()),
+        body: JSON.stringify({ category: getPillValue('num-cat-group'), value: val }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.result) {
+        showAppToast(data.error || '测算失败');
+        return;
+      }
+      const r = data.result;
+      state.currentNumber = r;
+      state.currentContext = r.context;
+      $('num-res-meta').textContent = `${r.cat_label} · 河图五行属${r.element}`;
+      $('num-res-val').textContent = r.value;
+      $('num-res-shuli').textContent = `第 ${r.shuli_num} 数「${r.shuli_title}」`;
+      $('num-res-score').textContent = String(r.score);
+      $('num-res-level').textContent = r.level;
+      $('num-res-grid').innerHTML = `
+        <div class="metric-box"><div class="metric-k">✦ 81 数理释义</div><div class="metric-v">${escHtml(r.shuli_desc)}</div></div>
+        <div class="metric-box"><div class="metric-k">✦ 五行气场</div><div class="metric-v">属${escHtml(r.element)} · ${escHtml(r.element_desc)}</div></div>
+        <div class="metric-box" style="grid-column:1/-1;"><div class="metric-k">✦ 数字能量磁场</div><div class="metric-v">${(r.energies || []).map(escHtml).join(' ｜ ')}</div></div>
+      `;
+      $('num-res-advice').textContent = `「 ${r.advice} 」`;
+      $('number-result-box').classList.remove('hidden');
+    } catch (_) {
+      showAppToast('网络波动，请重试');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function runNameScore() {
+    const name = $('ns-name').value.trim();
+    if (name.length < 2) {
+      warnInput('ns-name', '请输入 2~6 字姓名');
+      return;
+    }
+    const btn = $('btn-ns-submit');
+    btn.disabled = true;
+    try {
+      const resp = await fetch('/api/fun/name-score', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, getClientMetaHeaders()),
+        body: JSON.stringify({ name, gender: getGroupValue('ns-gender') || 'female' }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.result) {
+        showAppToast(data.error || '测分失败');
+        return;
+      }
+      const r = data.result;
+      state.currentNameScore = r;
+      state.currentContext = r.context;
+      $('ns-res-sancai').textContent = `三才配置：${r.sancai} · ${r.gender}`;
+      $('ns-res-name').textContent = r.name;
+      $('ns-res-level').textContent = `✦ ${r.level}`;
+      $('ns-res-score').textContent = String(r.score);
+      const gridText = (r.grids || []).map((g) => `${g.label} ${g.num}(${g.element}·${g.level})`).join(' ｜ ');
+      $('ns-res-grid').innerHTML = `
+        <div class="metric-box"><div class="metric-k">✦ 事业 / 感情 / 人缘</div><div class="metric-v">事业 ${r.career_score} ｜ 感情 ${r.love_score} ｜ 人缘 ${r.social_score}</div></div>
+        <div class="metric-box"><div class="metric-k">✦ 三才生克</div><div class="metric-v">${escHtml(r.sancai_desc)}</div></div>
+        <div class="metric-box" style="grid-column:1/-1;"><div class="metric-k">✦ 五格剖象</div><div class="metric-v">${escHtml(gridText)}</div></div>
+      `;
+      $('ns-res-summary').textContent = `「 ${r.summary} 」`;
+      $('ns-result-box').classList.remove('hidden');
+    } catch (_) {
+      showAppToast('网络波动，请重试');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function runNameMatch() {
+    const a = $('nm-a').value.trim();
+    const b = $('nm-b').value.trim();
+    if (a.length < 2) {
+      warnInput('nm-a', '请填写第一位姓名');
+      return;
+    }
+    if (b.length < 2) {
+      warnInput('nm-b', '请填写对方姓名');
+      return;
+    }
+    if (a === b) {
+      warnInput('nm-b', '双方姓名相同，请核对');
+      return;
+    }
+    const btn = $('btn-nm-submit');
+    btn.disabled = true;
+    try {
+      const resp = await fetch('/api/fun/name-match', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, getClientMetaHeaders()),
+        body: JSON.stringify({ name_a: a, name_b: b, relation: getPillValue('nm-rel-group') }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.result) {
+        showAppToast(data.error || '速配失败');
+        return;
+      }
+      const r = data.result;
+      state.currentNameMatch = r;
+      state.currentContext = r.context;
+      $('nm-res-rel').textContent = `当前关系：${r.relation}`;
+      $('nm-res-pair').textContent = `${r.name_a} × ${r.name_b}`;
+      $('nm-res-type').textContent = `✦ ${r.match_type}`;
+      $('nm-res-score').textContent = String(r.score);
+      $('nm-res-grid').innerHTML = `
+        <div class="metric-box"><div class="metric-k">✦ 数理五行</div><div class="metric-v">${escHtml(r.elem_pair)}</div></div>
+        <div class="metric-box"><div class="metric-k">✦ 默契亮点</div><div class="metric-v">${escHtml(r.highlight)}</div></div>
+      `;
+      $('nm-res-advice').textContent = `「 ${r.advice} 」`;
+      $('nm-result-box').classList.remove('hidden');
+    } catch (_) {
+      showAppToast('网络波动，请重试');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function runStarXiu() {
+    const name = $('xiu-name').value.trim();
+    if (!name) {
+      warnInput('xiu-name', '请填写姓名');
+      return;
+    }
+    const btn = $('btn-xiu-submit');
+    btn.disabled = true;
+    try {
+      const resp = await fetch('/api/fun/star-xiu', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, getClientMetaHeaders()),
+        body: JSON.stringify({
+          name,
+          year: parseInt($('xiu-year').value, 10),
+          month: parseInt($('xiu-month').value, 10),
+          day: parseInt($('xiu-day').value, 10),
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.result) {
+        showAppToast(data.error || '测算失败');
+        return;
+      }
+      const r = data.result;
+      state.currentStarXiu = r;
+      state.currentContext = r.context;
+      $('xiu-res-palace').textContent = `${r.name} · ${r.solar_date} · ${r.xiu.palace}`;
+      $('xiu-res-name').textContent = r.xiu.name;
+      $('xiu-res-keys').textContent = `✦ ${r.xiu.keywords}`;
+      $('xiu-res-beast').textContent = r.xiu.beast;
+      $('xiu-res-elem').textContent = `属${r.xiu.element}`;
+      $('xiu-res-grid').innerHTML = `
+        <div class="metric-box" style="grid-column:1/-1;"><div class="metric-k">✦ 灵魂底色</div><div class="metric-v">${escHtml(r.xiu.soul_desc)}</div></div>
+      `;
+      $('xiu-res-tip').textContent = `「 ${r.xiu.lucky_tip} 」`;
+      $('xiu-result-box').classList.remove('hidden');
+    } catch (_) {
+      showAppToast('网络波动，请重试');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function runExtraFunDeep(kind, btnId) {
+    if (state.streaming) return;
+    let ctx = '', summary = '', profile = {};
+    if (kind === 'number' && state.currentNumber) {
+      ctx = state.currentNumber.context;
+      summary = `${state.currentNumber.cat_label} ${state.currentNumber.value}`;
+    } else if (kind === 'name_score' && state.currentNameScore) {
+      ctx = state.currentNameScore.context;
+      summary = `姓名深解 ${state.currentNameScore.name}`;
+      profile = { user_name: state.currentNameScore.name, user_gender: state.currentNameScore.gender };
+    } else if (kind === 'name_match' && state.currentNameMatch) {
+      ctx = state.currentNameMatch.context;
+      summary = `${state.currentNameMatch.name_a} × ${state.currentNameMatch.name_b}`;
+      profile = { user_name: summary };
+    } else if (kind === 'star_xiu' && state.currentStarXiu) {
+      ctx = state.currentStarXiu.context;
+      summary = `${state.currentStarXiu.name} · ${state.currentStarXiu.xiu.name}`;
+      profile = { user_name: state.currentStarXiu.name, birth_solar: state.currentStarXiu.solar_date };
+    }
+    if (!ctx) return;
+    hideAllSummaryCards();
+    prepareReadingUI(btnId);
+    try {
+      await fetchSSE('/api/fun/deep-interpret', { kind, context: ctx, summary, profile }, {
+        fun_deep: (data) => {
+          state.currentContext = data.context;
+          setQuickQuestions(['结合这个结果，近期最值得我把握的机会是什么？', '日常有哪些简单易行的增运小习惯？']);
+          $('result-area').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+        status: (s) => updateAIStatusBar('running', s.message || '大师正在深度点评...'),
+        reasoning: (d) => appendReasoning(d.text || ''),
+        delta: (d) => {
+          onWritingStarted();
+          state.aiText += d.text || '';
+          $('ai-output').innerHTML = renderMarkdown(state.aiText);
+          $('ai-char-count').textContent = `正文 ${state.aiText.length} 字`;
+          $('btn-export-reading').classList.remove('hidden');
+          $('btn-copy-reading').classList.remove('hidden');
+        },
+        error: (err) => handleStreamError(err),
+        done: (d) => {
+          if (d && d.ok) {
+            $('ai-status').textContent = '解读完成';
+            updateAIStatusBar('done', '大师深度点评已完成，支持复制或导出长图');
+            state.chatHistory.push({ role: 'assistant', content: state.aiText });
+          }
+        },
+      });
+    } catch (_) {
+      $('ai-status').textContent = '解读异常';
+      updateAIStatusBar('error', '当前网络或推演服务偶发波动，请稍候片刻后重试');
+      renderRetryBox('当前网络或推演服务偶发波动，请稍候片刻后点击下方按钮重新推演');
+    } finally {
+      finishReadingUI(btnId);
+    }
+  }
+
   // --- 💌 邀 TA 合盘（零登录 URL 分享邀请链接）---
   function encodeInvite(obj) {
     try {
@@ -2430,6 +2687,10 @@
       case 'lot': runLotDraw(); break;
       case 'answer': runAnswerBookAI(); break;
       case 'dream': runDreamAnalyze(); break;
+      case 'number': runExtraFunDeep('number', 'btn-number-ai'); break;
+      case 'name_score': runExtraFunDeep('name_score', 'btn-ns-ai'); break;
+      case 'name_match': runExtraFunDeep('name_match', 'btn-nm-ai'); break;
+      case 'star_xiu': runExtraFunDeep('star_xiu', 'btn-xiu-ai'); break;
       default: runPersonalReading(); break;
     }
   }
@@ -2498,6 +2759,10 @@
       answer: '答案之书神谕签',
       blindbox: '今日好运盲盒签',
       dream: '周公解梦手账签',
+      number: '号码吉凶签',
+      name_score: '姓名评分签',
+      name_match: '姓名缘分签',
+      star_xiu: '本命星宿签',
       reading: state.currentHepan ? '合盘深度解读' : (state.currentConstellation ? '星座深度解读' : (state.currentTarot ? '韦特塔罗解牌' : (state.currentDivination ? '周易断卦解读' : (state.currentLot ? '灵签深度解签' : (state.currentDream ? '周公解梦破译' : (state.currentAnswer ? '答案之书深解' : '八字深度解读')))))),
       naming: '五行姓名建议',
       chat_single: '大师追问',
@@ -2530,6 +2795,18 @@
     }
     if (type === 'answer' && state.currentAnswer) {
       return `答案之书_第${state.currentAnswer.no}页_${ts}.png`;
+    }
+    if (type === 'number' && state.currentNumber) {
+      return `号码吉凶_${sanitizeFilePart(state.currentNumber.value)}_${ts}.png`;
+    }
+    if (type === 'name_score' && state.currentNameScore) {
+      return `姓名测分_${sanitizeFilePart(state.currentNameScore.name)}_${ts}.png`;
+    }
+    if (type === 'name_match' && state.currentNameMatch) {
+      return `姓名速配_${sanitizeFilePart(state.currentNameMatch.name_a)}合${sanitizeFilePart(state.currentNameMatch.name_b)}_${ts}.png`;
+    }
+    if (type === 'star_xiu' && state.currentStarXiu) {
+      return `本命星宿_${sanitizeFilePart(state.currentStarXiu.name)}_${sanitizeFilePart(state.currentStarXiu.xiu.name)}_${ts}.png`;
     }
     if (type === 'blindbox' && state.currentBlindBox) {
       return `今日好运盲盒_${sanitizeFilePart(state.currentBlindBox.keyword)}_${ts}.png`;
@@ -2566,6 +2843,10 @@
       answer: '答案之书神谕签 · 一键保存分享',
       blindbox: '今日好运盲盒签 · 一键保存分享',
       dream: '周公解梦手账签 · 一键保存分享',
+      number: '号码吉凶签 · 一键保存分享',
+      name_score: '姓名五格评分签 · 一键保存分享',
+      name_match: '姓名缘分速配签 · 一键保存分享',
+      star_xiu: '二十八星宿签 · 一键保存分享',
       reading: '大师深度解读长图 · 一键保存发送',
       naming: '五行姓名建议长图 · 一键保存发送',
       chat_single: '大师追问解答长图 · 一键保存发送',
@@ -2708,6 +2989,18 @@
   }
 
   function buildShareCaption(type) {
+    if (type === 'number' && state.currentNumber) {
+      return `测了一下我的${state.currentNumber.cat_label}，拿了 ${state.currentNumber.score} 分（${state.currentNumber.level} · ${state.currentNumber.shuli_title}）✦`;
+    }
+    if (type === 'name_score' && state.currentNameScore) {
+      return `给「${state.currentNameScore.name}」测了个五格三才分：${state.currentNameScore.score}/100（${state.currentNameScore.level}）✦`;
+    }
+    if (type === 'name_match' && state.currentNameMatch) {
+      return `测了下「${state.currentNameMatch.name_a} × ${state.currentNameMatch.name_b}」的姓名缘分：${state.currentNameMatch.score}/100（${state.currentNameMatch.match_type}）✦`;
+    }
+    if (type === 'star_xiu' && state.currentStarXiu) {
+      return `我的东方二十八本命星宿是「${state.currentStarXiu.xiu.name}」（${state.currentStarXiu.xiu.palace}）✦ 快来测测你的是哪一宿！`;
+    }
     if (type === 'blindbox' && state.currentBlindBox) {
       return `今日好运盲盒开出「${state.currentBlindBox.keyword}」（好运值 ${state.currentBlindBox.lucky_score} 分）✨ 宜：${state.currentBlindBox.suitable}，把这份好运也分你一半！`;
     }
@@ -2769,6 +3062,60 @@
       window.ShareCard.renderBlindBoxCard(canvas, state.currentBlindBox, sig);
     } else if (currentShareType === 'dream' && state.currentDream) {
       window.ShareCard.renderDreamCard(canvas, state.currentDream, state.aiText, sig);
+    } else if (currentShareType === 'number' && state.currentNumber) {
+      const r = state.currentNumber;
+      window.ShareCard.renderFunPosterCard(canvas, {
+        banner: '观 星 阁 · 号 码 吉 凶 签',
+        badge: `${r.score}分 · ${r.level}`,
+        title: r.value,
+        sub: `${r.cat_label}  ·  第 ${r.shuli_num} 数「${r.shuli_title}」  ·  属${r.element}`,
+        rows: [
+          ['81 数理释义', r.shuli_desc],
+          ['数字能量磁场', (r.energies || []).slice(0, 2).join(' ｜ ')],
+          ['五行气场', `河图属${r.element} · ${r.element_desc}`],
+        ],
+        quote: r.advice,
+      }, sig);
+    } else if (currentShareType === 'name_score' && state.currentNameScore) {
+      const r = state.currentNameScore;
+      window.ShareCard.renderFunPosterCard(canvas, {
+        banner: '观 星 阁 · 姓 名 五 格 签',
+        badge: `${r.score}分 · ${r.level}`,
+        title: r.name,
+        sub: `三才五行：${r.sancai}  ·  事业 ${r.career_score} / 感情 ${r.love_score} / 人缘 ${r.social_score}`,
+        rows: [
+          ['三才评语', r.sancai_desc],
+          ['人格主运', `第 ${r.grids[1].num} 数「${r.grids[1].title}」（${r.grids[1].element} · ${r.grids[1].level}）`],
+          ['总格后运', `第 ${r.grids[4].num} 数「${r.grids[4].title}」（${r.grids[4].element} · ${r.grids[4].level}）`],
+        ],
+        quote: r.summary,
+      }, sig);
+    } else if (currentShareType === 'name_match' && state.currentNameMatch) {
+      const r = state.currentNameMatch;
+      window.ShareCard.renderFunPosterCard(canvas, {
+        banner: '观 星 阁 · 姓 名 缘 分 签',
+        badge: `契合度 ${r.score}/100`,
+        title: `${r.name_a} × ${r.name_b}`,
+        sub: `${r.relation}  ·  ${r.match_type}`,
+        rows: [
+          ['数理五行', r.elem_pair],
+          ['默契亮点', r.highlight],
+        ],
+        quote: r.advice,
+      }, sig);
+    } else if (currentShareType === 'star_xiu' && state.currentStarXiu) {
+      const r = state.currentStarXiu;
+      window.ShareCard.renderFunPosterCard(canvas, {
+        banner: '观 星 阁 · 二 十 八 本 命 星 宿',
+        badge: `${r.xiu.palace} · ${r.xiu.beast}`,
+        title: r.xiu.name,
+        sub: `${r.name}  ·  ${r.solar_date}  ·  五行属${r.xiu.element}`,
+        rows: [
+          ['星宿关键词', r.xiu.keywords],
+          ['灵魂底色', r.xiu.soul_desc],
+        ],
+        quote: r.xiu.lucky_tip,
+      }, sig);
     } else if (currentShareType === 'hepan' && state.currentHepan) {
       canvas.width = 750;
       canvas.height = 1280;
@@ -3092,6 +3439,7 @@
   initDateSelectors('p', 1998, 8, 16, 10);
   initDateSelectors('a', 1998, 5, 18, 10);
   initDateSelectors('b', 1999, 10, 6, 20);
+  initDateSelectors('xiu', 1998, 8, 16, null);
   initConstellationUI();
   enhanceAllSelects();
   bindDayAutoAdjust('p');
@@ -3100,6 +3448,7 @@
   bindDayAutoAdjust('c');
   bindDayAutoAdjust('cm-a');
   bindDayAutoAdjust('cm-b');
+  bindDayAutoAdjust('xiu');
   initBackToTop();
   enableWheelHorizontalScroll($('history-list'));
   enableWheelHorizontalScroll($('dayun-track'));

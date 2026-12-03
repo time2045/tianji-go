@@ -97,6 +97,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("/api/fun/answer-book/interpret", s.handleAnswerBookInterpret)
 	mux.HandleFunc("/api/fun/blindbox", s.handleBlindBox)
 	mux.HandleFunc("/api/fun/dream", s.handleDreamAnalyze)
+	mux.HandleFunc("/api/fun/number", s.handleNumberAnalyze)
+	mux.HandleFunc("/api/fun/name-score", s.handleNameScore)
+	mux.HandleFunc("/api/fun/name-match", s.handleNameMatch)
+	mux.HandleFunc("/api/fun/star-xiu", s.handleStarXiu)
+	mux.HandleFunc("/api/fun/deep-interpret", s.handleExtraFunDeepInterpret)
 	mux.HandleFunc("/api/qrcode", s.handleQRCode)
 	mux.HandleFunc("/api/chat", s.handleChat)
 	mux.HandleFunc("/api/track", s.handleTrack)
@@ -724,6 +729,129 @@ func (s *Server) handleDreamAnalyze(w http.ResponseWriter, r *http.Request) {
 		},
 		"context": ctxText,
 	}, prompt.BuildDreamMessages(req, drawnAt))
+}
+
+func (s *Server) handleNumberAnalyze(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req bazi.NumberRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	res, err := bazi.AnalyzeNumber(req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	summary := fmt.Sprintf("[%s] %s", res.CatLabel, res.Value)
+	resSummary := fmt.Sprintf("%d分（%s）· 第%d数「%s」", res.Score, res.Level, res.ShuliNum, res.ShuliTitle)
+	s.logUserInput(r, "number", "号码吉凶", userProfileMeta{}, summary, req, resSummary)
+	writeJSON(w, http.StatusOK, map[string]any{"result": res})
+}
+
+func (s *Server) handleNameScore(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req bazi.NameScoreRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	res, err := bazi.AnalyzeNameScore(req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	profile := userProfileMeta{UserName: res.Name, UserGender: res.Gender}
+	summary := fmt.Sprintf("姓名测分 · %s（%s）", res.Name, res.Gender)
+	resSummary := fmt.Sprintf("%d分（%s）· 三才 %s", res.Score, res.Level, res.Sancai)
+	s.logUserInput(r, "name_score", "姓名测分", profile, summary, req, resSummary)
+	writeJSON(w, http.StatusOK, map[string]any{"result": res})
+}
+
+func (s *Server) handleNameMatch(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req bazi.NameMatchRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	res, err := bazi.AnalyzeNameMatch(req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	profile := userProfileMeta{UserName: res.NameA + " × " + res.NameB}
+	summary := fmt.Sprintf("姓名速配 · %s · %s × %s", res.Relation, res.NameA, res.NameB)
+	resSummary := fmt.Sprintf("%d分 · %s", res.Score, res.MatchType)
+	s.logUserInput(r, "name_match", "姓名速配", profile, summary, req, resSummary)
+	writeJSON(w, http.StatusOK, map[string]any{"result": res})
+}
+
+func (s *Server) handleStarXiu(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req bazi.StarXiuRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	res, err := bazi.AnalyzeStarXiu(req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	profile := userProfileMeta{
+		UserName:   res.Name,
+		UserAge:    calcAgeStr(res.SolarDate),
+		BirthSolar: res.SolarDate,
+	}
+	summary := fmt.Sprintf("本命星宿 · %s（%s）", res.Name, res.SolarDate)
+	resSummary := fmt.Sprintf("%s（%s · %s）", res.Xiu.Name, res.Xiu.Palace, res.Xiu.Element)
+	s.logUserInput(r, "star_xiu", "本命星宿", profile, summary, req, resSummary)
+	writeJSON(w, http.StatusOK, map[string]any{"result": res})
+}
+
+func (s *Server) handleExtraFunDeepInterpret(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req struct {
+		Kind    string          `json:"kind"` // number | name_score | name_match | star_xiu
+		Context string          `json:"context"`
+		Summary string          `json:"summary"`
+		Profile userProfileMeta `json:"profile"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Context) == "" {
+		writeError(w, http.StatusBadRequest, "请先完成测算后再请大师深解")
+		return
+	}
+	labelMap := map[string]string{
+		"number":     "号码深解",
+		"name_score": "姓名深解",
+		"name_match": "速配深解",
+		"star_xiu":   "星宿深解",
+	}
+	label := labelMap[req.Kind]
+	if label == "" {
+		label = "趣味深解"
+	}
+	recID := s.logUserInput(r, "fun_deep", label, req.Profile, strings.TrimSpace(req.Summary), req, label)
+	s.streamSSE(w, r, recID, "fun_deep", map[string]any{
+		"kind":    req.Kind,
+		"context": req.Context,
+	}, prompt.BuildExtraFunMessages(req.Kind, req.Context))
 }
 
 type chatReq struct {

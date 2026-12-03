@@ -3006,7 +3006,7 @@ select option {
     gap: 7px;
     width: 100%;
   }
-  #c-rel-group, #t-cat-group, #dr-mood-group {
+  #c-rel-group, #t-cat-group, #dr-mood-group, #num-cat-group, #nm-rel-group {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .pill {
