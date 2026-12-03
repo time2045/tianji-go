@@ -169,3 +169,44 @@ func TestUnknownHourAndDivination(t *testing.T) {
 		t.Errorf("狮子×水瓶对宫配对异常: %+v, err=%v", matchRes, err)
 	}
 }
+
+
+func TestEnhancedModules(t *testing.T) {
+	// 1. 真太阳时校准测试（成都东经 104.1° 约 -64 分钟）
+	ch, err := Calculate(ChartRequest{
+		Name: "测试真太阳", CalendarType: "solar",
+		Year: 1998, Month: 8, Day: 16, Hour: 10, Minute: 0,
+		Gender: "female", City: "成都", TargetPeriod: "明年2027运势",
+	})
+	if err != nil {
+		t.Fatalf("Calculate with city failed: %v", err)
+	}
+	if ch.TrueSolarNote == "" || ch.TargetPeriod != "明年2027运势" {
+		t.Fatalf("expected true solar note and target period, got note=%q period=%q", ch.TrueSolarNote, ch.TargetPeriod)
+	}
+
+	// 2. 多号 PK 选优 + 喜用五行测试
+	cmp, err := CompareNumbers(NumberCompareRequest{
+		Category: "phone",
+		Values:   []string{"13800138000", "13913681988", "18666668888"},
+		WishElem: "水",
+	})
+	if err != nil || cmp.Best == nil || len(cmp.Items) != 3 {
+		t.Fatalf("CompareNumbers failed: err=%v cmp=%+v", err, cmp)
+	}
+
+	// 3. 双人二十七宿宿命关系测试
+	rel, err := AnalyzeXiuRelation(XiuRelationRequest{
+		NameA: "甲", YearA: 1998, MonthA: 8, DayA: 16,
+		NameB: "乙", YearB: 1999, MonthB: 10, DayB: 6,
+	})
+	if err != nil || rel.RelationType == "" || rel.Score < 70 {
+		t.Fatalf("AnalyzeXiuRelation failed: err=%v rel=%+v", err, rel)
+	}
+
+	// 4. 塔罗单张每日指引牌测试
+	td := DrawTarotSpread(TarotRequest{Mode: "daily", Name: "星友", Category: "综合抉择"})
+	if len(td.Cards) != 1 || td.Mode != "daily" {
+		t.Fatalf("expected 1 card in daily tarot mode, got %d", len(td.Cards))
+	}
+}

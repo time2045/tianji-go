@@ -13,6 +13,8 @@ type ChartRequest struct {
 	IsLeapMonth  bool   `json:"is_leap_month"` // 农历闰月标志
 	Gender       string `json:"gender"`        // "male" 男 | "female" 女
 	Focus        string `json:"focus"`         // 重点关注方向（可选：综合/事业财运/感情桃花/今年运势）
+	City         string `json:"city"`          // 出生地城市（可选，用于真太阳时经度校正）
+	TargetPeriod string `json:"target_period"` // 流年/流月聚焦（可选：今年流年/明年运势/本月流月）
 }
 
 // Pillar 单柱信息
@@ -87,6 +89,8 @@ type ChartResult struct {
 	DaYun          []DaYunItem   `json:"dayun"`
 	CurrentYearGZ  string        `json:"current_year_gz"` // 当前流年干支
 	PoemTag        string        `json:"poem_tag"`        // 古风短签标题
+	TrueSolarNote  string        `json:"true_solar_note,omitempty"`
+	TargetPeriod   string        `json:"target_period,omitempty"`
 }
 
 // HepanRequest 双人合盘请求

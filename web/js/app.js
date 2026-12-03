@@ -562,6 +562,30 @@
             document.querySelectorAll('.c-only-personal').forEach((el) => el.classList.toggle('hidden', isMatch));
             document.querySelectorAll('.c-only-match').forEach((el) => el.classList.toggle('hidden', !isMatch));
           }
+          if (groupName === 't-mode') {
+            const isDaily = btn.dataset.value === 'daily';
+            resetTarotPickStage();
+            const need = isDaily ? 1 : 3;
+            const lbl = $('t-pick-label');
+            if (lbl) lbl.innerHTML = `点选 ${need} 张牌（<strong id="t-picked-count" style="color:var(--gold-bright)">0</strong> / ${need}）`;
+            const submitSpan = $('btn-tarot-submit').querySelector('span:last-child');
+            if (submitSpan) submitSpan.textContent = isDaily ? '洗牌起阵 · 抽取今日单张指引牌' : '洗牌起阵 · 一键抽取三张塔罗牌';
+          }
+          if (groupName === 'num-mode') {
+            const isCmp = btn.dataset.value === 'compare';
+            $('num-single-wrap').classList.toggle('hidden', isCmp);
+            $('num-cmp-wrap').classList.toggle('hidden', !isCmp);
+            const submitSpan = $('btn-number-submit').querySelector('span:last-child');
+            if (submitSpan) submitSpan.textContent = isCmp ? '◈ 一键 PK 选出最佳号码' : '◈ 立即测算号码吉凶';
+          }
+          if (groupName === 'xiu-mode') {
+            const isRel = btn.dataset.value === 'relation';
+            document.querySelectorAll('.xiu-only-rel').forEach((el) => el.classList.toggle('hidden', !isRel));
+            const aLbl = $('xiu-a-label');
+            if (aLbl) aLbl.innerHTML = (isRel ? '我的姓名' : '姓名') + ' <span class="req-star" title="必填" aria-hidden="true"></span>';
+            const submitSpan = $('btn-xiu-submit').querySelector('span:last-child');
+            if (submitSpan) submitSpan.textContent = isRel ? '❂ 测算我与 TA 的宿曜星宿关系' : '❂ 揭晓东方二十八本命星宿';
+          }
         });
       });
     });
@@ -608,13 +632,30 @@
     $('btn-blindbox-again').addEventListener('click', runBlindBox);
     $('btn-dream-submit').addEventListener('click', runDreamAnalyze);
     $('btn-number-submit').addEventListener('click', runNumberAnalyze);
-    $('btn-number-ai').addEventListener('click', () => runExtraFunDeep('number', 'btn-number-ai'));
+    $('btn-number-ai').addEventListener('click', () => runExtraFunDeep(state.currentNumberKind || 'number', 'btn-number-ai'));
     $('btn-ns-submit').addEventListener('click', runNameScore);
     $('btn-ns-ai').addEventListener('click', () => runExtraFunDeep('name_score', 'btn-ns-ai'));
     $('btn-nm-submit').addEventListener('click', runNameMatch);
     $('btn-nm-ai').addEventListener('click', () => runExtraFunDeep('name_match', 'btn-nm-ai'));
     $('btn-xiu-submit').addEventListener('click', runStarXiu);
-    $('btn-xiu-ai').addEventListener('click', () => runExtraFunDeep('star_xiu', 'btn-xiu-ai'));
+    $('btn-xiu-ai').addEventListener('click', () => runExtraFunDeep(state.currentXiuKind || 'star_xiu', 'btn-xiu-ai'));
+    if ($('btn-nm-random')) {
+      const famousNames = ['李白', '苏轼', '李清照', '林徽因', '纳兰性德', '王维', '辛弃疾', '张爱玲', '陆游', '上官婉儿', '诸葛亮', '周瑜'];
+      $('btn-nm-random').addEventListener('click', () => {
+        const cur = $('nm-b').value.trim();
+        const pool = famousNames.filter((n) => n !== cur);
+        $('nm-b').value = pool[Math.floor(Math.random() * pool.length)] || '李清照';
+      });
+    }
+    document.querySelectorAll('#ans-quick-tags .quick-q').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('ans-question').value = btn.dataset.ans || '';
+      });
+    });
+    if ($('btn-pv-add')) $('btn-pv-add').addEventListener('click', openProfileModal);
+    if ($('btn-pv-close')) $('btn-pv-close').addEventListener('click', closeProfileModal);
+    if ($('pv-backdrop')) $('pv-backdrop').addEventListener('click', closeProfileModal);
+    if ($('btn-pv-save')) $('btn-pv-save').addEventListener('click', saveProfileFromModal);
     $('btn-run-naming').addEventListener('click', runNamingReading);
     $('btn-invite-hepan').addEventListener('click', copyHepanInviteLink);
     $('btn-invite-conmatch').addEventListener('click', copyConMatchInviteLink);
@@ -679,8 +720,9 @@
           syncTarotPickUI();
           return;
         }
-        if (state.tarotPicked.length >= 3) {
-          showAppToast('已选满 3 张，点击已选牌可取消重选', false);
+        const need = getGroupValue('t-mode') === 'daily' ? 1 : 3;
+        if (state.tarotPicked.length >= need) {
+          showAppToast(`已选满 ${need} 张，点击已选牌可取消重选`, false);
           return;
         }
         state.tarotPicked.push(idx);
@@ -1105,6 +1147,8 @@
       minute: 0,
       is_leap_month: $('p-leap').checked,
       focus: getPillValue('p-focus-group'),
+      city: $('p-city') ? $('p-city').value : '',
+      target_period: getPillValue('p-period-group'),
     };
     state.lastPersonalReq = payload;
 
@@ -1411,6 +1455,7 @@
       sign_b: isMatch ? $('c-match-b').value : '',
       relation: getPillValue('c-rel-group'),
       focus: getPillValue('c-focus-group'),
+      period: getPillValue('c-period-group'),
       with_bazi: withBazi,
       calendar_type: 'solar',
       year: isMatch ? parseInt($('cm-a-year').value, 10) : (withBazi ? parseInt($('c-year').value, 10) : 0),
@@ -1501,19 +1546,20 @@
 
   async function runTarotDraw() {
     if (state.streaming) return;
+    const tMode = getGroupValue('t-mode') || 'spread';
+    const needCards = tMode === 'daily' ? 1 : 3;
     const q = $('t-question').value.trim();
-    if (q.length < 2) {
+    if (tMode !== 'daily' && q.length < 2) {
       warnInput('t-question', '请输入占卜问题');
       return;
     }
     state.streaming = true;
     $('btn-tarot-submit').disabled = true;
-    // 若用户未选满 3 张，自动依次翻开剩余牌背补足 3 张；已亲手选满 3 张则直接保留用户的选择开解
-    if (state.tarotPicked.length < 3) {
+    if (state.tarotPicked.length < needCards) {
       const cards = Array.from(document.querySelectorAll('#tarot-pick-stage .tarot-back-card'));
       const romanOrder = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
-      const candidates = ['1', '3', '5', '0', '2', '4', '6'].filter((id) => !state.tarotPicked.includes(id));
-      while (state.tarotPicked.length < 3 && candidates.length) {
+      const candidates = ['3', '1', '5', '0', '2', '4', '6'].filter((id) => !state.tarotPicked.includes(id));
+      while (state.tarotPicked.length < needCards && candidates.length) {
         const nextId = candidates.shift();
         state.tarotPicked.push(nextId);
         const cardEl = cards.find((c) => c.dataset.idx === nextId);
@@ -1522,15 +1568,17 @@
           if (flippedEl) flippedEl.textContent = romanOrder[state.tarotPicked.length - 1] || '✦';
           cardEl.classList.add('picked');
         }
-        $('t-picked-count').textContent = String(state.tarotPicked.length);
+        if ($('t-picked-count')) $('t-picked-count').textContent = String(state.tarotPicked.length);
         await new Promise((r) => setTimeout(r, 170));
       }
       await new Promise((r) => setTimeout(r, 240));
     }
     const payload = {
+      mode: tMode,
+      timeframe: getPillValue('t-tf-group'),
       category: getPillValue('t-cat-group'),
       name: $('t-name').value.trim(),
-      question: $('t-question').value.trim(),
+      question: q,
     };
 
     prepareReadingUI('btn-tarot-submit');
@@ -1905,7 +1953,12 @@
       `;
       $('bb-quote').textContent = `「 ${b.quote} 」`;
       $('blindbox-result-box').classList.remove('hidden');
-      if (tip) tip.textContent = '✦ 今日好运已送达！可保存签图打卡或再拆一个';
+      const streak = recordBlindBoxStreak();
+      state.blindBoxStreak = streak;
+      renderBlindBoxStreak();
+      if (tip) tip.textContent = streak >= 7
+        ? `✦ 连续打卡第 ${streak} 天！已解锁「鎏金大吉」限定盲盒签框`
+        : `✦ 今日好运已送达（已连续接好运 ${streak} 天，满 7 天解锁限定签框）`;
     } catch (_) {
       if (tip) tip.textContent = '网络偶发波动，请再点一次拆盲盒';
     } finally {
@@ -1983,18 +2036,70 @@
 
   // --- 四大轻量高趣味测算（纯后端秒出 + 按需大师深解）---
   async function runNumberAnalyze() {
+    const mode = getGroupValue('num-mode') || 'single';
+    const cat = getPillValue('num-cat-group');
+    const wishElem = getPillValue('num-wish-group');
+    const btn = $('btn-number-submit');
+
+    if (mode === 'compare') {
+      const vals = ['num-cmp-1', 'num-cmp-2', 'num-cmp-3', 'num-cmp-4']
+        .map((id) => ($(id) ? $(id).value.trim() : ''))
+        .filter(Boolean);
+      if (vals.length < 2) {
+        warnInput('num-cmp-1', '请至少输入 2 个候选号码进行 PK');
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const resp = await fetch('/api/fun/number-compare', {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, getClientMetaHeaders()),
+          body: JSON.stringify({ category: cat, values: vals, wish_elem: wishElem }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.result) {
+          showAppToast(data.error || '对比失败');
+          return;
+        }
+        const r = data.result;
+        const best = r.best;
+        state.currentNumberKind = 'number_compare';
+        state.currentNumber = best;
+        state.currentNumberCompare = r;
+        state.currentContext = r.context;
+        $('num-res-meta').textContent = `多号 PK 选优 · ${r.cat_label}（共 ${r.items.length} 个候选）`;
+        $('num-res-val').textContent = `首选：${best.value}`;
+        $('num-res-shuli').textContent = `第 ${best.shuli_num} 数「${best.shuli_title}」· 属${best.element}`;
+        $('num-res-score').textContent = String(best.score);
+        $('num-res-level').textContent = '推荐首选';
+        const rankHtml = r.items.map((it, i) => `
+          <div class="metric-box ${i === 0 ? 'metric-best' : ''}">
+            <div class="metric-k">${i === 0 ? '★ 首选第 1 名' : `第 ${i + 1} 名`} · ${escHtml(it.level)}</div>
+            <div class="metric-v"><strong>${escHtml(it.value)}</strong>（${it.score} 分 · 属${escHtml(it.element)} · 第${it.shuli_num}数「${escHtml(it.shuli_title)}」）${it.wish_match ? `<br/><span style="color:var(--gold-bright);font-size:12px;">${escHtml(it.wish_match)}</span>` : ''}</div>
+          </div>
+        `).join('');
+        $('num-res-grid').innerHTML = rankHtml;
+        $('num-res-advice').textContent = `「 ${r.summary} 」`;
+        $('number-result-box').classList.remove('hidden');
+      } catch (_) {
+        showAppToast('网络波动，请重试');
+      } finally {
+        btn.disabled = false;
+      }
+      return;
+    }
+
     const val = $('num-value').value.trim();
     if (!val) {
       warnInput('num-value', '请输入号码');
       return;
     }
-    const btn = $('btn-number-submit');
     btn.disabled = true;
     try {
       const resp = await fetch('/api/fun/number', {
         method: 'POST',
         headers: Object.assign({ 'Content-Type': 'application/json' }, getClientMetaHeaders()),
-        body: JSON.stringify({ category: getPillValue('num-cat-group'), value: val }),
+        body: JSON.stringify({ category: cat, value: val, wish_elem: wishElem }),
       });
       const data = await resp.json();
       if (!resp.ok || !data.result) {
@@ -2002,7 +2107,9 @@
         return;
       }
       const r = data.result;
+      state.currentNumberKind = 'number';
       state.currentNumber = r;
+      state.currentNumberCompare = null;
       state.currentContext = r.context;
       $('num-res-meta').textContent = `${r.cat_label} · 河图五行属${r.element}`;
       $('num-res-val').textContent = r.value;
@@ -2012,6 +2119,7 @@
       $('num-res-grid').innerHTML = `
         <div class="metric-box"><div class="metric-k">✦ 81 数理释义</div><div class="metric-v">${escHtml(r.shuli_desc)}</div></div>
         <div class="metric-box"><div class="metric-k">✦ 五行气场</div><div class="metric-v">属${escHtml(r.element)} · ${escHtml(r.element_desc)}</div></div>
+        ${r.wish_match ? `<div class="metric-box" style="grid-column:1/-1;"><div class="metric-k">✦ 喜用五行契合</div><div class="metric-v" style="color:var(--gold-bright);">${escHtml(r.wish_match)}</div></div>` : ''}
         <div class="metric-box" style="grid-column:1/-1;"><div class="metric-k">✦ 数字能量磁场</div><div class="metric-v">${(r.energies || []).map(escHtml).join(' ｜ ')}</div></div>
       `;
       $('num-res-advice').textContent = `「 ${r.advice} 」`;
@@ -2103,6 +2211,24 @@
         <div class="metric-box"><div class="metric-k">✦ 数理五行</div><div class="metric-v">${escHtml(r.elem_pair)}</div></div>
         <div class="metric-box"><div class="metric-k">✦ 默契亮点</div><div class="metric-v">${escHtml(r.highlight)}</div></div>
       `;
+      if ($('nm-fun-meters')) {
+        const sweet = r.sweet_score || 88;
+        const quarrel = r.quarrel_score || 24;
+        const spoil = r.spoil_text || '双向偏宠 · 默契平衡';
+        $('nm-fun-meters').innerHTML = `
+          <div class="nm-meter-row">
+            <span class="nm-meter-lbl">✦ 甜蜜度</span>
+            <div class="nm-meter-bar"><span style="width:${sweet}%;"></span></div>
+            <span class="nm-meter-val">${sweet}%</span>
+          </div>
+          <div class="nm-meter-row">
+            <span class="nm-meter-lbl">✦ 吵架指数</span>
+            <div class="nm-meter-bar warn"><span style="width:${quarrel}%;"></span></div>
+            <span class="nm-meter-val">${quarrel}%</span>
+          </div>
+          <div class="nm-spoil-tag">◈ 偏宠倾向：${escHtml(spoil)}</div>
+        `;
+      }
       $('nm-res-advice').textContent = `「 ${r.advice} 」`;
       $('nm-result-box').classList.remove('hidden');
     } catch (_) {
@@ -2113,12 +2239,66 @@
   }
 
   async function runStarXiu() {
+    const mode = getGroupValue('xiu-mode') || 'single';
     const name = $('xiu-name').value.trim();
     if (!name) {
       warnInput('xiu-name', '请填写姓名');
       return;
     }
     const btn = $('btn-xiu-submit');
+
+    if (mode === 'relation') {
+      const nameB = $('xiu-b-name').value.trim();
+      if (!nameB) {
+        warnInput('xiu-b-name', '请填写对方姓名');
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const resp = await fetch('/api/fun/xiu-relation', {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, getClientMetaHeaders()),
+          body: JSON.stringify({
+            name_a: name,
+            year_a: parseInt($('xiu-year').value, 10),
+            month_a: parseInt($('xiu-month').value, 10),
+            day_a: parseInt($('xiu-day').value, 10),
+            name_b: nameB,
+            year_b: parseInt($('xiu-b-year').value, 10),
+            month_b: parseInt($('xiu-b-month').value, 10),
+            day_b: parseInt($('xiu-b-day').value, 10),
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.result) {
+          showAppToast(data.error || '宿曜测算失败');
+          return;
+        }
+        const r = data.result;
+        state.currentXiuKind = 'xiu_relation';
+        state.currentXiuRelation = r;
+        state.currentStarXiu = null;
+        state.currentContext = r.context;
+        $('xiu-res-palace').textContent = `${r.person_a.name}（${r.person_a.xiu.name}） × ${r.person_b.name}（${r.person_b.xiu.name}）`;
+        $('xiu-res-name').textContent = `${r.distance}${r.relation_type}`;
+        $('xiu-res-keys').textContent = `✦ ${r.headline}`;
+        $('xiu-res-beast').textContent = String(r.score);
+        $('xiu-res-elem').textContent = '宿曜契合分';
+        $('xiu-res-grid').innerHTML = `
+          <div class="metric-box"><div class="metric-k">✦ 宿曜角色</div><div class="metric-v">${escHtml(r.role_detail)}</div></div>
+          <div class="metric-box"><div class="metric-k">✦ 双方四象</div><div class="metric-v">${escHtml(r.person_a.xiu.palace)} × ${escHtml(r.person_b.xiu.palace)}</div></div>
+          <div class="metric-box" style="grid-column:1/-1;"><div class="metric-k">✦ 相处化学反应</div><div class="metric-v">${escHtml(r.desc)}</div></div>
+        `;
+        $('xiu-res-tip').textContent = `「 ${r.advice} 」`;
+        $('xiu-result-box').classList.remove('hidden');
+      } catch (_) {
+        showAppToast('网络波动，请重试');
+      } finally {
+        btn.disabled = false;
+      }
+      return;
+    }
+
     btn.disabled = true;
     try {
       const resp = await fetch('/api/fun/star-xiu', {
@@ -2137,7 +2317,9 @@
         return;
       }
       const r = data.result;
+      state.currentXiuKind = 'star_xiu';
       state.currentStarXiu = r;
+      state.currentXiuRelation = null;
       state.currentContext = r.context;
       $('xiu-res-palace').textContent = `${r.name} · ${r.solar_date} · ${r.xiu.palace}`;
       $('xiu-res-name').textContent = r.xiu.name;
@@ -2159,7 +2341,10 @@
   async function runExtraFunDeep(kind, btnId) {
     if (state.streaming) return;
     let ctx = '', summary = '', profile = {};
-    if (kind === 'number' && state.currentNumber) {
+    if (kind === 'number_compare' && state.currentNumberCompare) {
+      ctx = state.currentNumberCompare.context;
+      summary = `多号选优 首选 ${state.currentNumberCompare.best.value}`;
+    } else if (kind === 'number' && state.currentNumber) {
       ctx = state.currentNumber.context;
       summary = `${state.currentNumber.cat_label} ${state.currentNumber.value}`;
     } else if (kind === 'name_score' && state.currentNameScore) {
@@ -2170,6 +2355,10 @@
       ctx = state.currentNameMatch.context;
       summary = `${state.currentNameMatch.name_a} × ${state.currentNameMatch.name_b}`;
       profile = { user_name: summary };
+    } else if (kind === 'xiu_relation' && state.currentXiuRelation) {
+      ctx = state.currentXiuRelation.context;
+      summary = `${state.currentXiuRelation.person_a.name} × ${state.currentXiuRelation.person_b.name} · ${state.currentXiuRelation.relation_type}`;
+      profile = { user_name: `${state.currentXiuRelation.person_a.name} × ${state.currentXiuRelation.person_b.name}` };
     } else if (kind === 'star_xiu' && state.currentStarXiu) {
       ctx = state.currentStarXiu.context;
       summary = `${state.currentStarXiu.name} · ${state.currentStarXiu.xiu.name}`;
@@ -2388,6 +2577,8 @@
         mode: getPillValue('naming-mode-group'),
         surname: $('naming-surname').value.trim(),
         style: $('naming-style').value,
+        char_count: $('naming-char-count') ? $('naming-char-count').value : '',
+        avoid_chars: $('naming-avoid') ? $('naming-avoid').value.trim() : '',
       }, {
         status: (s) => {
           if (!state.namingText) {
@@ -3067,22 +3258,23 @@
     } else if (currentShareType === 'answer' && state.currentAnswer) {
       window.ShareCard.renderAnswerBookCard(canvas, state.currentAnswer, sig);
     } else if (currentShareType === 'blindbox' && state.currentBlindBox) {
-      window.ShareCard.renderBlindBoxCard(canvas, state.currentBlindBox, sig);
+      window.ShareCard.renderBlindBoxCard(canvas, state.currentBlindBox, sig, state.blindBoxStreak || 0);
     } else if (currentShareType === 'dream' && state.currentDream) {
       window.ShareCard.renderDreamCard(canvas, state.currentDream, state.aiText, sig);
     } else if (currentShareType === 'number' && state.currentNumber) {
       const r = state.currentNumber;
+      const isCmp = state.currentNumberKind === 'number_compare' && state.currentNumberCompare;
       window.ShareCard.renderFunPosterCard(canvas, {
-        banner: '观 星 阁 · 号 码 吉 凶 签',
-        badge: `${r.score}分 · ${r.level}`,
+        banner: isCmp ? '观 星 阁 · 多 号 选 优 首 选 签' : '观 星 阁 · 号 码 吉 凶 签',
+        badge: isCmp ? `首选 ${r.score}分 · ${r.level}` : `${r.score}分 · ${r.level}`,
         title: r.value,
         sub: `${r.cat_label}  ·  第 ${r.shuli_num} 数「${r.shuli_title}」  ·  属${r.element}`,
         rows: [
           ['81 数理释义', r.shuli_desc],
           ['数字能量磁场', (r.energies || []).slice(0, 2).join(' ｜ ')],
-          ['五行气场', `河图属${r.element} · ${r.element_desc}`],
+          [r.wish_match ? '喜用五行契合' : '五行气场', r.wish_match || `河图属${r.element} · ${r.element_desc}`],
         ],
-        quote: r.advice,
+        quote: isCmp ? state.currentNumberCompare.summary : r.advice,
       }, sig);
     } else if (currentShareType === 'name_score' && state.currentNameScore) {
       const r = state.currentNameScore;
@@ -3107,7 +3299,21 @@
         sub: `${r.relation}  ·  ${r.match_type}`,
         rows: [
           ['数理五行', r.elem_pair],
+          ['趣味互动', `甜蜜度 ${r.sweet_score || 88}% · 吵架指数 ${r.quarrel_score || 22}% · ${r.spoil_text || '双向偏宠'}`],
           ['默契亮点', r.highlight],
+        ],
+        quote: r.advice,
+      }, sig);
+    } else if (currentShareType === 'star_xiu' && state.currentXiuRelation) {
+      const r = state.currentXiuRelation;
+      window.ShareCard.renderFunPosterCard(canvas, {
+        banner: '观 星 阁 · 二 十 七 宿 曜 缘 分 签',
+        badge: `${r.distance}${r.relation_type} · ${r.score}分`,
+        title: `${r.person_a.xiu.name} × ${r.person_b.xiu.name}`,
+        sub: `${r.person_a.name} × ${r.person_b.name}  ·  ${r.headline}`,
+        rows: [
+          ['宿曜角色', r.role_detail],
+          ['相处化学反应', r.desc],
         ],
         quote: r.advice,
       }, sig);
@@ -3442,12 +3648,197 @@
     }, { passive: false });
   }
 
+  // --- 「我的档案」跨模块一键自动填表（本地保存 1~3 个常用人）---
+  const VAULT_KEY = 'guanxingge_profile_vault_v1';
+  const STREAK_KEY = 'guanxingge_bb_streak_v1';
+
+  function loadProfileVault() {
+    try {
+      const raw = localStorage.getItem(VAULT_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.slice(0, 3) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveProfileVault(list) {
+    try { localStorage.setItem(VAULT_KEY, JSON.stringify(list.slice(0, 3))); } catch (_) {}
+  }
+
+  function openProfileModal() {
+    const modal = $('pv-modal');
+    if (!modal) return;
+    if ($('p-name') && $('p-name').value.trim()) $('pv-name').value = $('p-name').value.trim();
+    if ($('p-city') && $('p-city').value) $('pv-city').value = $('p-city').value;
+    if ($('num-value') && /^1\d{10}$/.test($('num-value').value.trim())) $('pv-phone').value = $('num-value').value.trim();
+    modal.classList.remove('hidden');
+  }
+
+  function closeProfileModal() {
+    const modal = $('pv-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function saveProfileFromModal() {
+    const name = $('pv-name').value.trim();
+    if (!name) {
+      warnInput('pv-name', '请填写档案称呼');
+      return;
+    }
+    const item = {
+      name,
+      gender: getGroupValue('pv-gender') || 'female',
+      year: parseInt($('pv-year').value, 10) || 1998,
+      month: parseInt($('pv-month').value, 10) || 8,
+      day: parseInt($('pv-day').value, 10) || 16,
+      hour: parseInt($('pv-hour').value, 10),
+      city: $('pv-city').value.trim(),
+      phone: $('pv-phone').value.trim(),
+    };
+    const list = loadProfileVault().filter((x) => x.name !== item.name);
+    list.unshift(item);
+    saveProfileVault(list.slice(0, 3));
+    renderProfileVault();
+    closeProfileModal();
+    showAppToast(`已保存档案「${item.name}」，点击标签即可一键填表`, false);
+  }
+
+  function applyProfileToCurrentPanel(p) {
+    const setSel = (id, v) => {
+      const el = $(id);
+      if (!el || v === undefined || v === null) return;
+      el.value = String(v);
+      el.dispatchEvent(new Event('change'));
+    };
+    // 同步填充当前最常用的面板字段
+    if ($('p-name')) $('p-name').value = p.name;
+    setGroupValue('p-gender', p.gender || 'female');
+    setSel('p-year', p.year);
+    setSel('p-month', p.month);
+    setSel('p-day', p.day);
+    if (!isNaN(p.hour)) setSel('p-hour', p.hour);
+    if (p.city && $('p-city')) setSel('p-city', p.city);
+
+    if ($('a-name')) $('a-name').value = p.name;
+    setGroupValue('a-gender', p.gender || 'female');
+    setSel('a-year', p.year);
+    setSel('a-month', p.month);
+    setSel('a-day', p.day);
+    if (!isNaN(p.hour)) setSel('a-hour', p.hour);
+
+    if ($('c-name')) $('c-name').value = p.name;
+    setGroupValue('c-gender', p.gender || 'female');
+    setSel('c-year', p.year);
+    setSel('c-month', p.month);
+    setSel('c-day', p.day);
+
+    if ($('cm-a-name')) $('cm-a-name').value = p.name;
+    setGroupValue('cm-a-gender', p.gender || 'female');
+    setSel('cm-a-year', p.year);
+    setSel('cm-a-month', p.month);
+    setSel('cm-a-day', p.day);
+
+    if ($('xiu-name')) $('xiu-name').value = p.name;
+    setSel('xiu-year', p.year);
+    setSel('xiu-month', p.month);
+    setSel('xiu-day', p.day);
+
+    if ($('ns-name')) $('ns-name').value = p.name;
+    setGroupValue('ns-gender', p.gender || 'female');
+    if ($('nm-a')) $('nm-a').value = p.name;
+    if ($('t-name')) $('t-name').value = p.name;
+    if ($('dr-name')) $('dr-name').value = p.name;
+    if (p.phone && $('num-value')) $('num-value').value = p.phone;
+
+    showAppToast(`已用「${p.name}」自动填表`, false);
+  }
+
+  function renderProfileVault() {
+    const box = $('pv-chips');
+    if (!box) return;
+    const list = loadProfileVault();
+    if (!list.length) {
+      box.innerHTML = '<span class="pv-empty">存 1~3 个常用人（自己/伴侣），全站一键填表</span>';
+      return;
+    }
+    box.innerHTML = list.map((p, i) => `
+      <span class="pv-chip" data-idx="${i}">
+        <button type="button" class="pv-chip-fill" data-idx="${i}">${escHtml(p.name)} · ${p.month}/${p.day}</button>
+        <button type="button" class="pv-chip-del" data-idx="${i}" title="移除">×</button>
+      </span>
+    `).join('');
+    box.querySelectorAll('.pv-chip-fill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.idx, 10);
+        const cur = loadProfileVault()[idx];
+        if (cur) applyProfileToCurrentPanel(cur);
+      });
+    });
+    box.querySelectorAll('.pv-chip-del').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.idx, 10);
+        const cur = loadProfileVault();
+        cur.splice(idx, 1);
+        saveProfileVault(cur);
+        renderProfileVault();
+      });
+    });
+  }
+
+  // --- 今日好运盲盒 · 本地连续打卡 ---
+  function todayKeyStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function loadBlindBoxStreak() {
+    try {
+      const raw = localStorage.getItem(STREAK_KEY);
+      if (!raw) return { lastDate: '', count: 0 };
+      const obj = JSON.parse(raw);
+      return { lastDate: obj.lastDate || '', count: parseInt(obj.count, 10) || 0 };
+    } catch (_) {
+      return { lastDate: '', count: 0 };
+    }
+  }
+
+  function recordBlindBoxStreak() {
+    const cur = loadBlindBoxStreak();
+    const today = todayKeyStr();
+    if (cur.lastDate === today) return cur.count || 1;
+    const yest = new Date(Date.now() - 86400000);
+    const yKey = `${yest.getFullYear()}-${String(yest.getMonth() + 1).padStart(2, '0')}-${String(yest.getDate()).padStart(2, '0')}`;
+    const nextCount = cur.lastDate === yKey ? cur.count + 1 : 1;
+    try { localStorage.setItem(STREAK_KEY, JSON.stringify({ lastDate: today, count: nextCount })); } catch (_) {}
+    return nextCount;
+  }
+
+  function renderBlindBoxStreak() {
+    const el = $('bb-streak-badge');
+    if (!el) return;
+    const cur = loadBlindBoxStreak();
+    state.blindBoxStreak = cur.count;
+    if (cur.count >= 7) {
+      el.textContent = `★ 已连续接好运 ${cur.count} 天 · 已解锁「鎏金大吉」限定签图边框`;
+      el.classList.add('unlocked');
+    } else if (cur.count > 0) {
+      el.textContent = `✦ 已连续接好运 ${cur.count} 天 · 再打卡 ${7 - cur.count} 天解锁「鎏金大吉」限定签框`;
+      el.classList.remove('unlocked');
+    } else {
+      el.textContent = '✦ 今日打卡接好运 · 连续 7 天解锁「鎏金大吉」限定签框';
+      el.classList.remove('unlocked');
+    }
+  }
+
   // 初始化
   initStarfield();
   initDateSelectors('p', 1998, 8, 16, 10);
   initDateSelectors('a', 1998, 5, 18, 10);
   initDateSelectors('b', 1999, 10, 6, 20);
   initDateSelectors('xiu', 1998, 8, 16, null);
+  initDateSelectors('xiu-b', 1999, 10, 6, null);
+  initDateSelectors('pv', 1998, 8, 16, 10);
   initConstellationUI();
   enhanceAllSelects();
   bindDayAutoAdjust('p');
@@ -3457,10 +3848,14 @@
   bindDayAutoAdjust('cm-a');
   bindDayAutoAdjust('cm-b');
   bindDayAutoAdjust('xiu');
+  bindDayAutoAdjust('xiu-b');
+  bindDayAutoAdjust('pv');
   initBackToTop();
   enableWheelHorizontalScroll($('history-list'));
   enableWheelHorizontalScroll($('dayun-track'));
   renderHistoryBar();
+  renderProfileVault();
+  renderBlindBoxStreak();
   bindControls();
   applyInviteFromURL();
   initHomeDailyBar();

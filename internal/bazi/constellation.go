@@ -178,6 +178,7 @@ type ConstellationRequest struct {
 	SignB        string `json:"sign_b"`        // match 乙方星座代码
 	Relation     string `json:"relation"`      // match 关系定位
 	Focus        string `json:"focus"`         // 个人关注方向：综合性格/感情恋爱/事业搞钱/近期星象
+	Period       string `json:"period"`        // 运势时间维度：今日/本周/本月/年度
 	WithBazi     bool   `json:"with_bazi"`     // 是否结合出生年月日
 	CalendarType string `json:"calendar_type"` // solar | lunar
 	Year         int    `json:"year"`
@@ -202,6 +203,7 @@ type ConstellationResult struct {
 	BirthLunarB string            `json:"birth_lunar_b,omitempty"`
 	ZodiacB    string             `json:"zodiac_b,omitempty"`
 	Focus      string             `json:"focus"`
+	Period     string             `json:"period,omitempty"`
 	Sign       ConstellationInfo  `json:"sign"`
 	SignB      *ConstellationInfo `json:"sign_b,omitempty"`
 	Relation   string             `json:"relation,omitempty"`
@@ -233,6 +235,10 @@ func AnalyzeConstellation(req ConstellationRequest) (*ConstellationResult, error
 	focus := strings.TrimSpace(req.Focus)
 	if focus == "" {
 		focus = "综合性格"
+	}
+	period := strings.TrimSpace(req.Period)
+	if period == "" {
+		period = "今日运势"
 	}
 
 	var baziChart *ChartResult
@@ -287,6 +293,7 @@ func AnalyzeConstellation(req ConstellationRequest) (*ConstellationResult, error
 		BirthLunar: birthLunarA,
 		Zodiac:     zodiacA,
 		Focus:      focus,
+		Period:     period,
 		Sign:       sign,
 		TodayScore: todayScore,
 		BaziChart:  baziChart,

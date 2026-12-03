@@ -29,6 +29,9 @@ func FormatConstellationContext(r *bazi.ConstellationResult) string {
 		r.Name, r.Gender, r.Sign.Name, r.Sign.Symbol, r.Sign.DateRange))
 	sb.WriteString(fmt.Sprintf("属性：%s · %s · 守护星：%s｜核心关键词：%s\n",
 		r.Sign.Element, r.Sign.Modality, r.Sign.Ruler, r.Sign.Keywords))
+	if r.Period != "" {
+		sb.WriteString(fmt.Sprintf("查看周期：%s｜关注重点：%s\n", r.Period, r.Focus))
+	}
 	sb.WriteString(fmt.Sprintf("外在×内在基调：%s\n", r.Sign.OuterInner))
 	sb.WriteString(fmt.Sprintf("今日星象能量：%d/100｜幸运色：%s｜幸运数字：%s｜开运晶石：%s\n",
 		r.TodayScore, r.Sign.LuckyColor, r.Sign.LuckyNum, r.Sign.LuckyStone))
@@ -70,6 +73,9 @@ func BuildConstellationMessages(r *bazi.ConstellationResult) []llm.Message {
 	focusHint := ""
 	if r.Focus != "" && r.Focus != "综合性格" {
 		focusHint = fmt.Sprintf("命主本次特别想了解【%s】，请在该维度展开更深入具体的剖析。", r.Focus)
+	}
+	if r.Period != "" && r.Period != "今日运势" {
+		focusHint += fmt.Sprintf(" 本次运势时间范围聚焦【%s】，请围绕该周期的星象节奏给出前瞻提醒。", r.Period)
 	}
 
 	userPrompt := fmt.Sprintf(`%s

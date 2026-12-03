@@ -3051,3 +3051,161 @@ select option {
     font-size: 11px;
   }
 }
+
+
+/* --- 「我的档案」跨模块一键自动填表胶囊栏 --- */
+.profile-vault-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: rgba(24, 21, 16, 0.72);
+  border: 1px solid rgba(212, 175, 55, 0.22);
+}
+.pv-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+}
+.pv-label {
+  font-size: 12px;
+  color: var(--gold-bright);
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.pv-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pv-empty {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.pv-chip {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(212, 175, 55, 0.12);
+  border: 1px solid rgba(212, 175, 55, 0.34);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.pv-chip-fill {
+  background: transparent;
+  border: none;
+  color: #f3e4bd;
+  font-size: 12px;
+  padding: 4px 8px 4px 10px;
+  cursor: pointer;
+}
+.pv-chip-fill:hover {
+  background: rgba(212, 175, 55, 0.18);
+}
+.pv-chip-del {
+  background: transparent;
+  border: none;
+  border-left: 1px solid rgba(212, 175, 55, 0.22);
+  color: #b7a98d;
+  font-size: 13px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.pv-chip-del:hover {
+  color: #f06a5a;
+}
+
+/* --- 盲盒连续打卡徽章 --- */
+.bb-streak-badge {
+  margin-top: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #e5c675;
+  background: rgba(212, 175, 55, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.26);
+  text-align: center;
+}
+.bb-streak-badge.unlocked {
+  color: #fff0bf;
+  background: linear-gradient(135deg, rgba(184, 50, 38, 0.42), rgba(212, 175, 55, 0.22));
+  border-color: #f5e1a4;
+}
+
+/* --- 多号 PK 对比网格与首选高亮 --- */
+.num-cmp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.metric-box.metric-best {
+  border-color: rgba(245, 225, 164, 0.72);
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.16), rgba(22, 19, 14, 0.85));
+}
+
+/* --- 姓名速配三项趣味进度条 --- */
+.nm-fun-meters {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(212, 175, 55, 0.05);
+  border: 1px solid rgba(212, 175, 55, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.nm-meter-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.nm-meter-lbl {
+  width: 82px;
+  color: #d8ccb4;
+  flex-shrink: 0;
+}
+.nm-meter-bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.nm-meter-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #c99b3b, #f5e1a4);
+}
+.nm-meter-bar.warn > span {
+  background: linear-gradient(90deg, #a64336, #e07a5f);
+}
+.nm-meter-val {
+  width: 40px;
+  text-align: right;
+  color: var(--gold-bright);
+  font-weight: 600;
+}
+.nm-spoil-tag {
+  font-size: 13px;
+  color: #f3e4bd;
+  padding-top: 2px;
+}
+
+@media (max-width: 640px) {
+  .profile-vault-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .num-cmp-grid {
+    grid-template-columns: 1fr;
+  }
+}

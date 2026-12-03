@@ -88,6 +88,12 @@ func BuildPersonalMessages(c *bazi.ChartResult, focus string) []llm.Message {
 	if strings.TrimSpace(focus) != "" && focus != "综合" {
 		focusLine = fmt.Sprintf("命主本次特别想了解【%s】方面，请在全面解读的基础上，对【%s】展开更深入、具体的剖析与建议。", focus, focus)
 	}
+	if strings.TrimSpace(c.TargetPeriod) != "" && c.TargetPeriod != "今年流年" {
+		focusLine += fmt.Sprintf(" 流年时间窗口请重点剖析【%s】的走势与关键月份节点。", c.TargetPeriod)
+	}
+	if strings.TrimSpace(c.TrueSolarNote) != "" {
+		focusLine += fmt.Sprintf("（注：本命盘已按出生地做真太阳时精准校准：%s）", c.TrueSolarNote)
+	}
 
 	userPrompt := fmt.Sprintf(`%s
 %s
@@ -186,19 +192,29 @@ func BuildFollowupMessages(contextText string, history []llm.Message, question s
 	return msgs
 }
 
-// BuildNamingMessages 构造结合八字喜用神的姓名/艺名建议消息
-func BuildNamingMessages(c *bazi.ChartResult, mode, surname, style string) []llm.Message {
+// BuildNamingMessages 构造结合八字喜用神的姓名/艺名/品牌建议消息
+func BuildNamingMessages(c *bazi.ChartResult, mode, surname, style, charCount, avoidChars string) []llm.Message {
 	if strings.TrimSpace(mode) == "" {
 		mode = "recommend_alias"
 	}
 	if strings.TrimSpace(style) == "" {
-		style = "古风雅致"
+		style = "诗经楚辞"
+	}
+
+	extraRule := ""
+	if strings.TrimSpace(charCount) == "single" {
+		extraRule += "；名字字数要求：**单字名**（姓+1字，或2字短名）"
+	} else if strings.TrimSpace(charCount) == "double" {
+		extraRule += "；名字字数要求：**双字名**（姓+2字）"
+	}
+	if ac := strings.TrimSpace(avoidChars); ac != "" {
+		extraRule += fmt.Sprintf("；**严格避讳/禁用字**：「%s」（以下所有推荐方案中绝对不得出现这些字及其同音不雅字）", ac)
 	}
 
 	var taskDesc string
 	switch mode {
 	case "analyze":
-		taskDesc = fmt.Sprintf("命主希望**测评当前姓名「%s」与八字喜用神的契合度**。请分析该姓名每个字的五行偏旁意象、音律气场、与喜用神「%s」的补益关系，给出综合评语，并顺带提供 2 个微调或日常艺名补充建议。", c.Name, strings.Join(c.Favorable, "、"))
+		taskDesc = fmt.Sprintf("命主希望**测评当前姓名「%s」与八字喜用神的契合度**。请分析该姓名每个字的五行偏旁意象、音律气场、与喜用神「%s」的补益关系，给出综合评语，并顺带提供 2 个微调或日常艺名补充建议%s。", c.Name, strings.Join(c.Favorable, "、"), extraRule)
 	case "recommend_real":
 		sn := strings.TrimSpace(surname)
 		if sn == "" {
@@ -206,9 +222,16 @@ func BuildNamingMessages(c *bazi.ChartResult, mode, surname, style string) []llm
 		} else {
 			sn = fmt.Sprintf("姓氏为「%s」", sn)
 		}
-		taskDesc = fmt.Sprintf("命主希望结合八字喜用神「%s」推荐 **5 个适合长期使用的正式中文姓名**（%s，偏好风格：%s）。", strings.Join(c.Favorable, "、"), sn, style)
+		taskDesc = fmt.Sprintf("命主希望结合八字喜用神「%s」推荐 **5 个适合长期使用的正式中文姓名**（%s，偏好风格：%s%s）。", strings.Join(c.Favorable, "、"), sn, style, extraRule)
+	case "recommend_brand":
+		sn := strings.TrimSpace(surname)
+		hint := ""
+		if sn != "" {
+			hint = fmt.Sprintf("，行业/关键词参考：「%s」", sn)
+		}
+		taskDesc = fmt.Sprintf("命主希望结合八字喜用神「%s」推荐 **5 个高级、易传播、聚财旺运的公司/店铺/工作室/自媒体品牌名**（偏好风格：%s%s%s）。", strings.Join(c.Favorable, "、"), style, hint, extraRule)
 	default:
-		taskDesc = fmt.Sprintf("命主希望结合八字喜用神「%s」推荐 **5 个高雅、好记、自带旺运意境的艺名 / 笔名 / 社交昵称**（偏好风格：%s）。", strings.Join(c.Favorable, "、"), style)
+		taskDesc = fmt.Sprintf("命主希望结合八字喜用神「%s」推荐 **5 个高雅、好记、自带旺运意境的艺名 / 笔名 / 社交昵称**（偏好风格：%s%s）。", strings.Join(c.Favorable, "、"), style, extraRule)
 	}
 
 	userPrompt := fmt.Sprintf(`%s

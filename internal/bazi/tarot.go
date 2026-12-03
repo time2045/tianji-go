@@ -49,41 +49,62 @@ var majorArcana = []TarotCard{
 
 // TarotRequest 塔罗抽牌请求
 type TarotRequest struct {
-	Question string `json:"question"`
-	Category string `json:"category"` // 感情关系 / 事业前程 / 财运机遇 / 综合抉择
-	Name     string `json:"name"`     // 选填称呼
+	Question  string `json:"question"`
+	Category  string `json:"category"`  // 感情关系 / 事业前程 / 财运机遇 / 综合抉择
+	Name      string `json:"name"`      // 选填称呼
+	Timeframe string `json:"timeframe"` // 时间范围：近1周 / 近1个月 / 近3个月 / 半年内
+	Mode      string `json:"mode"`      // "spread" 三张牌阵 | "daily" 单张每日指引
 }
 
-// TarotResult 塔罗三张牌阵结果
+// TarotResult 塔罗牌阵结果
 type TarotResult struct {
 	Name      string      `json:"name"`
 	Question  string      `json:"question"`
 	Category  string      `json:"category"`
+	Timeframe string      `json:"timeframe,omitempty"`
+	Mode      string      `json:"mode"`
 	DrawnAt   string      `json:"drawn_at"`
-	Cards     []TarotCard `json:"cards"` // 3 张：过去 / 现在 / 未来
+	Cards     []TarotCard `json:"cards"` // 3 张或 1 张
 }
 
-// DrawTarotSpread 洗牌并抽取三张不重复的大阿卡纳塔罗牌（含正/逆位）
+// DrawTarotSpread 洗牌并抽取大阿卡纳塔罗牌（支持三张牌阵或单张每日指引，含正/逆位）
 func DrawTarotSpread(req TarotRequest) *TarotResult {
 	now := time.Now().In(cstLoc)
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
 		name = "有缘人"
 	}
+	mode := strings.TrimSpace(req.Mode)
+	if mode != "daily" {
+		mode = "spread"
+	}
 	q := strings.TrimSpace(req.Question)
 	if q == "" {
-		q = "近期最需要觉察的运势与方向指引"
+		if mode == "daily" {
+			q = "今日核心能量与行动指引"
+		} else {
+			q = "近期最需要觉察的运势与方向指引"
+		}
 	}
 	cat := strings.TrimSpace(req.Category)
 	if cat == "" {
 		cat = "综合抉择"
 	}
+	tf := strings.TrimSpace(req.Timeframe)
+	if tf == "" && mode == "daily" {
+		tf = "今日"
+	}
 
 	perm := rand.Perm(len(majorArcana))
 	positions := []string{"过去 · 根源", "现在 · 核心", "未来 · 趋势"}
-	cards := make([]TarotCard, 0, 3)
+	count := 3
+	if mode == "daily" {
+		positions = []string{"今日 · 核心指引"}
+		count = 1
+	}
+	cards := make([]TarotCard, 0, count)
 
-	for i := 0; i < 3; i++ {
+	for i := 0; i < count; i++ {
 		c := majorArcana[perm[i]]
 		c.Position = positions[i]
 		// 约 35% 概率出现逆位，贴合真实抽牌体验
@@ -99,10 +120,12 @@ func DrawTarotSpread(req TarotRequest) *TarotResult {
 	}
 
 	return &TarotResult{
-		Name:     name,
-		Question: q,
-		Category: cat,
-		DrawnAt:  now.Format("2006-01-02 15:04"),
-		Cards:    cards,
+		Name:      name,
+		Question:  q,
+		Category:  cat,
+		Timeframe: tf,
+		Mode:      mode,
+		DrawnAt:   now.Format("2006-01-02 15:04"),
+		Cards:     cards,
 	}
 }

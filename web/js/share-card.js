@@ -1221,16 +1221,36 @@ window.ShareCard = (function () {
   }
 
   // 生成今日好运盲盒日签（750 x 1280）
-  function renderBlindBoxCard(canvas, box, signature) {
+  function renderBlindBoxCard(canvas, box, signature, streak) {
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d');
     drawBackground(ctx);
 
+    if (streak && streak >= 7) {
+      ctx.save();
+      ctx.strokeStyle = '#F5E1A4';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(20, 20, W - 40, H - 40);
+      ctx.strokeStyle = 'rgba(212, 175, 55, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(30, 30, W - 60, H - 60);
+      ctx.fillStyle = '#B83226';
+      ctx.fillRect(W / 2 - 145, 50, 290, 34);
+      ctx.strokeStyle = '#F5E1A4';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(W / 2 - 145, 50, 290, 34);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#FFF0BF';
+      ctx.font = 'bold 18px "Noto Serif SC", serif';
+      ctx.fillText(`★ 七日连签 · 鎏金大吉限定（第${streak}天）`, W / 2, 73);
+      ctx.restore();
+    }
+
     ctx.textAlign = 'center';
     ctx.fillStyle = '#D4AF37';
     ctx.font = '22px "Noto Serif SC", "Songti SC", serif';
-    ctx.fillText('观 星 阁 · 今 日 好 运 盲 盒', W / 2, 106);
+    ctx.fillText('观 星 阁 · 今 日 好 运 盲 盒', W / 2, 118);
 
     ctx.fillStyle = '#C9BFA8';
     ctx.font = '22px "PingFang SC", sans-serif';

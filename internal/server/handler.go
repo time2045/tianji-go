@@ -98,9 +98,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("/api/fun/blindbox", s.handleBlindBox)
 	mux.HandleFunc("/api/fun/dream", s.handleDreamAnalyze)
 	mux.HandleFunc("/api/fun/number", s.handleNumberAnalyze)
+	mux.HandleFunc("/api/fun/number-compare", s.handleNumberCompare)
 	mux.HandleFunc("/api/fun/name-score", s.handleNameScore)
 	mux.HandleFunc("/api/fun/name-match", s.handleNameMatch)
 	mux.HandleFunc("/api/fun/star-xiu", s.handleStarXiu)
+	mux.HandleFunc("/api/fun/xiu-relation", s.handleXiuRelation)
 	mux.HandleFunc("/api/fun/deep-interpret", s.handleExtraFunDeepInterpret)
 	mux.HandleFunc("/api/qrcode", s.handleQRCode)
 	mux.HandleFunc("/api/chat", s.handleChat)
@@ -369,10 +371,12 @@ func (s *Server) handleBaziDaily(w http.ResponseWriter, r *http.Request) {
 }
 
 type namingReq struct {
-	Chart   bazi.ChartRequest `json:"chart"`
-	Mode    string            `json:"mode"`
-	Surname string            `json:"surname"`
-	Style   string            `json:"style"`
+	Chart      bazi.ChartRequest `json:"chart"`
+	Mode       string            `json:"mode"`
+	Surname    string            `json:"surname"`
+	Style      string            `json:"style"`
+	CharCount  string            `json:"char_count"`
+	AvoidChars string            `json:"avoid_chars"`
 }
 
 func (s *Server) handleBaziNaming(w http.ResponseWriter, r *http.Request) {
@@ -392,8 +396,11 @@ func (s *Server) handleBaziNaming(w http.ResponseWriter, r *http.Request) {
 	}
 
 	summary := fmt.Sprintf("模式:%s · 姓氏:%s · 风格:%s", req.Mode, req.Surname, req.Style)
+	if strings.TrimSpace(req.AvoidChars) != "" {
+		summary += " · 禁用:" + strings.TrimSpace(req.AvoidChars)
+	}
 	recID := s.logUserInput(r, "naming", "五行赐名", profileFromChart(chart), summary, req, "喜用:"+strings.Join(chart.Favorable, "、"))
-	msgs := prompt.BuildNamingMessages(chart, req.Mode, req.Surname, req.Style)
+	msgs := prompt.BuildNamingMessages(chart, req.Mode, req.Surname, req.Style, req.CharCount, req.AvoidChars)
 	s.streamSSE(w, r, recID, "chart", map[string]any{
 		"chart": chart,
 	}, msgs)
@@ -822,13 +829,59 @@ func (s *Server) handleStarXiu(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"result": res})
 }
 
+func (s *Server) handleNumberCompare(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req bazi.NumberCompareRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	res, err := bazi.CompareNumbers(req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	summary := fmt.Sprintf("多号选优 · %s × %d个", res.CatLabel, len(res.Items))
+	resSummary := fmt.Sprintf("首选 %s（%d分 · %s）", res.Best.Value, res.Best.Score, res.Best.Level)
+	s.logUserInput(r, "number", "号码选优", userProfileMeta{}, summary, req, resSummary)
+	writeJSON(w, http.StatusOK, map[string]any{"result": res})
+}
+
+func (s *Server) handleXiuRelation(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
+		return
+	}
+	var req bazi.XiuRelationRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "请求参数格式错误")
+		return
+	}
+	res, err := bazi.AnalyzeXiuRelation(req)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	profile := userProfileMeta{
+		UserName:   res.PersonA.Name + " × " + res.PersonB.Name,
+		BirthSolar: res.PersonA.SolarDate + " | " + res.PersonB.SolarDate,
+	}
+	summary := fmt.Sprintf("星宿关系 · %s(%s) × %s(%s)", res.PersonA.Name, res.PersonA.Xiu.Name, res.PersonB.Name, res.PersonB.Xiu.Name)
+	resSummary := fmt.Sprintf("%s%s · %d分", res.Distance, res.RelationType, res.Score)
+	s.logUserInput(r, "star_xiu", "星宿关系", profile, summary, req, resSummary)
+	writeJSON(w, http.StatusOK, map[string]any{"result": res})
+}
+
 func (s *Server) handleExtraFunDeepInterpret(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeError(w, http.StatusMethodNotAllowed, "仅支持 POST 请求")
 		return
 	}
 	var req struct {
-		Kind    string          `json:"kind"` // number | name_score | name_match | star_xiu
+		Kind    string          `json:"kind"` // number | number_compare | name_score | name_match | star_xiu | xiu_relation
 		Context string          `json:"context"`
 		Summary string          `json:"summary"`
 		Profile userProfileMeta `json:"profile"`
@@ -838,10 +891,12 @@ func (s *Server) handleExtraFunDeepInterpret(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	labelMap := map[string]string{
-		"number":     "号码深解",
-		"name_score": "姓名深解",
-		"name_match": "速配深解",
-		"star_xiu":   "星宿深解",
+		"number":         "号码深解",
+		"number_compare": "选号深解",
+		"name_score":     "姓名深解",
+		"name_match":     "速配深解",
+		"star_xiu":       "星宿深解",
+		"xiu_relation":   "宿曜深解",
 	}
 	label := labelMap[req.Kind]
 	if label == "" {

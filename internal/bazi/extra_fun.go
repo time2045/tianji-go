@@ -118,8 +118,9 @@ func getShuli(n int) (int, shuliInfo) {
 // --- 2. 万能号码测吉凶（手机号 / QQ号 / 车牌号 / 幸运数字） ---
 
 type NumberRequest struct {
-	Category string `json:"category"` // phone | qq | plate | lucky
+	Category string `json:"category"`  // phone | qq | plate | lucky
 	Value    string `json:"value"`
+	WishElem string `json:"wish_elem"` // 可选喜用五行：木/火/土/金/水
 }
 
 type NumberResult struct {
@@ -133,9 +134,25 @@ type NumberResult struct {
 	ShuliDesc    string   `json:"shuli_desc"`
 	Element      string   `json:"element"`
 	ElementDesc  string   `json:"element_desc"`
+	WishMatch    string   `json:"wish_match,omitempty"`
 	Energies     []string `json:"energies"` // 命中的八星磁场标签
 	Advice       string   `json:"advice"`
 	Context      string   `json:"context"`
+}
+
+type NumberCompareRequest struct {
+	Category string   `json:"category"`
+	Values   []string `json:"values"`
+	WishElem string   `json:"wish_elem"`
+}
+
+type NumberCompareResult struct {
+	CatLabel string          `json:"cat_label"`
+	WishElem string          `json:"wish_elem,omitempty"`
+	Best     *NumberResult   `json:"best"`
+	Items    []*NumberResult `json:"items"`
+	Summary  string          `json:"summary"`
+	Context  string          `json:"context"`
 }
 
 var pairEnergyMap = map[string]string{
@@ -257,8 +274,28 @@ func AnalyzeNumber(req NumberRequest) (*NumberResult, error) {
 		baseScore = 68
 	}
 	score := baseScore + jiBonus + (shuliNum % 5)
+
+	wish := strings.TrimSpace(req.WishElem)
+	wishMatch := ""
+	if wish == "木" || wish == "火" || wish == "土" || wish == "金" || wish == "水" {
+		if elem == wish {
+			score += 5
+			wishMatch = fmt.Sprintf("直补喜用「%s」· 气场高度同频", wish)
+		} else if wxGenerates(elem, wish) {
+			score += 4
+			wishMatch = fmt.Sprintf("尾数「%s」生助喜用「%s」· 暗中加持", elem, wish)
+		} else if wxGenerates(wish, elem) {
+			wishMatch = fmt.Sprintf("喜用「%s」生尾数「%s」· 平稳泄秀", wish, elem)
+		} else {
+			score -= 2
+			wishMatch = fmt.Sprintf("尾数「%s」与喜用「%s」略偏克制 · 宜结合吉祥配色调和", elem, wish)
+		}
+	}
 	if score > 98 {
 		score = 98
+	}
+	if score < 62 {
+		score = 62
 	}
 
 	advice := "此号气场顺畅，日常多用于事业联络与贵人互动，越用越旺。"
@@ -270,6 +307,9 @@ func AnalyzeNumber(req NumberRequest) (*NumberResult, error) {
 
 	ctx := fmt.Sprintf("【号码吉凶测算】类别：%s｜号码：%s｜综合分：%d/100（%s）｜81数理：第%d数「%s」-%s｜河图五行：属%s（%s）｜数字磁场：%s",
 		catLabel, val, score, info.Level, shuliNum, info.Title, info.Desc, elem, elemDesc, strings.Join(energies, "；"))
+	if wishMatch != "" {
+		ctx += "｜喜用契合：" + wishMatch
+	}
 
 	return &NumberResult{
 		Category:    req.Category,
@@ -282,10 +322,85 @@ func AnalyzeNumber(req NumberRequest) (*NumberResult, error) {
 		ShuliDesc:   info.Desc,
 		Element:     elem,
 		ElementDesc: elemDesc,
+		WishMatch:   wishMatch,
 		Energies:    energies,
 		Advice:      advice,
 		Context:     ctx,
 	}, nil
+}
+
+func wxGenerates(a, b string) bool {
+	return (a == "木" && b == "火") || (a == "火" && b == "土") || (a == "土" && b == "金") || (a == "金" && b == "水") || (a == "水" && b == "木")
+}
+
+// CompareNumbers 多号横向对比选优（2~4 个候选号码）
+func CompareNumbers(req NumberCompareRequest) (*NumberCompareResult, error) {
+	cleaned := make([]string, 0, 4)
+	seen := map[string]bool{}
+	for _, v := range req.Values {
+		s := strings.ToUpper(strings.TrimSpace(v))
+		if s == "" || seen[s] {
+			continue
+		}
+		seen[s] = true
+		cleaned = append(cleaned, s)
+		if len(cleaned) >= 4 {
+			break
+		}
+	}
+	if len(cleaned) < 2 {
+		return nil, fmt.Errorf("请至少输入 2 个不同的候选号码进行对比")
+	}
+
+	items := make([]*NumberResult, 0, len(cleaned))
+	for _, v := range cleaned {
+		res, err := AnalyzeNumber(NumberRequest{
+			Category: req.Category,
+			Value:    v,
+			WishElem: req.WishElem,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("号码「%s」无效：%v", v, err)
+		}
+		items = append(items, res)
+	}
+
+	// 按综合分降序（插入排序保持稳定）
+	for i := 1; i < len(items); i++ {
+		cur := items[i]
+		j := i - 1
+		for j >= 0 && items[j].Score < cur.Score {
+			items[j+1] = items[j]
+			j--
+		}
+		items[j+1] = cur
+	}
+
+	best := items[0]
+	var parts []string
+	for idx, it := range items {
+		parts = append(parts, fmt.Sprintf("第%d名 %s（%d分·%s·属%s）", idx+1, it.Value, it.Score, it.Level, it.Element))
+	}
+	summary := fmt.Sprintf("横向对比 %d 个候选%s，综合首选「%s」（%d 分 · %s，第%d数「%s」）。",
+		len(items), best.CatLabel, best.Value, best.Score, best.Level, best.ShuliNum, best.ShuliTitle)
+	if best.WishMatch != "" {
+		summary += " " + best.WishMatch + "。"
+	}
+	ctx := fmt.Sprintf("【多号对比选优】类别：%s｜排名：%s｜首选：%s（%s）",
+		best.CatLabel, strings.Join(parts, "；"), best.Value, best.SummaryOrAdvice())
+
+	return &NumberCompareResult{
+		CatLabel: best.CatLabel,
+		WishElem: strings.TrimSpace(req.WishElem),
+		Best:     best,
+		Items:    items,
+		Summary:  summary,
+		Context:  ctx,
+	}, nil
+}
+
+func (n *NumberResult) SummaryOrAdvice() string {
+	return fmt.Sprintf("%d分/%s/属%s/%s", n.Score, n.Level, n.Element, n.ShuliTitle)
 }
 
 // --- 3. 姓名测分（五格剖象 + 三才五行 + 81数理） ---
@@ -384,6 +499,8 @@ func AnalyzeNameScore(req NameScoreRequest) (*NameScoreResult, error) {
 	gLabel := "女"
 	if req.Gender == "male" {
 		gLabel = "男"
+	} else if req.Gender == "neutral" {
+		gLabel = "中性/网名"
 	}
 
 	strokes := make([]int, len(chars))
@@ -531,15 +648,18 @@ type NameMatchRequest struct {
 }
 
 type NameMatchResult struct {
-	NameA      string `json:"name_a"`
-	NameB      string `json:"name_b"`
-	Relation   string `json:"relation"`
-	Score      int    `json:"score"`
-	MatchType  string `json:"match_type"`
-	ElemPair   string `json:"elem_pair"`
-	Highlight  string `json:"highlight"`
-	Advice     string `json:"advice"`
-	Context    string `json:"context"`
+	NameA        string `json:"name_a"`
+	NameB        string `json:"name_b"`
+	Relation     string `json:"relation"`
+	Score        int    `json:"score"`
+	MatchType    string `json:"match_type"`
+	ElemPair     string `json:"elem_pair"`
+	SweetScore   int    `json:"sweet_score"`   // 甜蜜度 65-99
+	QuarrelScore int    `json:"quarrel_score"` // 吵架指数 10-65
+	SpoilText    string `json:"spoil_text"`    // 谁更宠谁
+	Highlight    string `json:"highlight"`
+	Advice       string `json:"advice"`
+	Context      string `json:"context"`
 }
 
 func AnalyzeNameMatch(req NameMatchRequest) (*NameMatchResult, error) {
@@ -603,20 +723,39 @@ func AnalyzeNameMatch(req NameMatchRequest) (*NameMatchResult, error) {
 		advice = "尊重节奏差异，把注意力放在共同目标上，反而能互相成就。"
 	}
 
+	sweetScore := clampScore(score + ((sumA*3 + sumB) % 7) - 2)
+	quarrelScore := 105 - score + (diff % 9)
+	if quarrelScore < 12 {
+		quarrelScore = 12
+	}
+	if quarrelScore > 62 {
+		quarrelScore = 62
+	}
+	spoilPct := 52 + ((sumA + sumB*2) % 19)
+	spoilText := fmt.Sprintf("双向偏宠 · 默契平衡（50%% : 50%%）")
+	if sumA > sumB+2 {
+		spoilText = fmt.Sprintf("%s 更宠 %s（%d%%）", a, b, spoilPct)
+	} else if sumB > sumA+2 {
+		spoilText = fmt.Sprintf("%s 更宠 %s（%d%%）", b, a, spoilPct)
+	}
+
 	elemPair := fmt.Sprintf("%s（%s） × %s（%s）· 五行%s", a, elA, b, elB, wxRel)
-	ctx := fmt.Sprintf("【双人姓名缘分速配】%s × %s｜关系：%s｜契合度：%d/100（%s）｜数理五行：%s（笔画差%d）｜亮点：%s",
-		a, b, rel, score, matchType, elemPair, diff, highlight)
+	ctx := fmt.Sprintf("【双人姓名缘分速配】%s × %s｜关系：%s｜契合度：%d/100（%s）｜甜蜜度：%d%%｜吵架指数：%d%%｜偏宠：%s｜数理五行：%s（笔画差%d）｜亮点：%s",
+		a, b, rel, score, matchType, sweetScore, quarrelScore, spoilText, elemPair, diff, highlight)
 
 	return &NameMatchResult{
-		NameA:     a,
-		NameB:     b,
-		Relation:  rel,
-		Score:     score,
-		MatchType: matchType,
-		ElemPair:  elemPair,
-		Highlight: highlight,
-		Advice:    advice,
-		Context:   ctx,
+		NameA:        a,
+		NameB:        b,
+		Relation:     rel,
+		Score:        score,
+		MatchType:    matchType,
+		ElemPair:     elemPair,
+		SweetScore:   sweetScore,
+		QuarrelScore: quarrelScore,
+		SpoilText:    spoilText,
+		Highlight:    highlight,
+		Advice:       advice,
+		Context:      ctx,
 	}, nil
 }
 
@@ -700,5 +839,179 @@ func AnalyzeStarXiu(req StarXiuRequest) (*StarXiuResult, error) {
 		SolarDate: solar,
 		Xiu:       xiu,
 		Context:   ctx,
+	}, nil
+}
+
+
+// --- 6. 双人二十七宿宿命关系（荣亲 / 安坏 / 危成 / 友衰 / 业胎 / 命之星） ---
+
+type XiuRelationRequest struct {
+	NameA  string `json:"name_a"`
+	YearA  int    `json:"year_a"`
+	MonthA int    `json:"month_a"`
+	DayA   int    `json:"day_a"`
+	NameB  string `json:"name_b"`
+	YearB  int    `json:"year_b"`
+	MonthB int    `json:"month_b"`
+	DayB   int    `json:"day_b"`
+}
+
+type XiuRelationResult struct {
+	PersonA      *StarXiuResult `json:"person_a"`
+	PersonB      *StarXiuResult `json:"person_b"`
+	RelationType string         `json:"relation_type"` // 荣亲关系 / 安坏关系 / 危成关系 / 友衰关系 / 业胎关系 / 命之星
+	Distance     string         `json:"distance"`      // 近距离 / 中距离 / 远距离 / 本命同频 / 宿世羁绊
+	RoleDetail   string         `json:"role_detail"`   // 如「甲方为荣，乙方为亲」
+	Score        int            `json:"score"`
+	Headline     string         `json:"headline"`
+	Desc         string         `json:"desc"`
+	Advice       string         `json:"advice"`
+	Context      string         `json:"context"`
+}
+
+// xiuIndex27 将 28 宿索引（0..27，其中 8 为牛金牛）映射为密宗宿曜 27 宿索引（0..26）
+func xiuIndex27(idx28 int) int {
+	if idx28 == 8 { // 牛宿归并至女宿位（传统宿曜27宿通例）
+		return 8
+	}
+	if idx28 > 8 {
+		return idx28 - 1
+	}
+	return idx28
+}
+
+func starXiuIdx28(y, m, d int) int {
+	base := time.Date(2000, 1, 1, 12, 0, 0, 0, cstLoc)
+	target := time.Date(y, time.Month(m), d, 12, 0, 0, 0, cstLoc)
+	days := int(target.Sub(base).Hours() / 24)
+	return (12 + days%28 + 28) % 28
+}
+
+func AnalyzeXiuRelation(req XiuRelationRequest) (*XiuRelationResult, error) {
+	if strings.TrimSpace(req.NameA) == "" {
+		req.NameA = "我"
+	}
+	if strings.TrimSpace(req.NameB) == "" {
+		req.NameB = "TA"
+	}
+	resA, err := AnalyzeStarXiu(StarXiuRequest{Name: req.NameA, Year: req.YearA, Month: req.MonthA, Day: req.DayA})
+	if err != nil {
+		return nil, fmt.Errorf("甲方生日无效：%v", err)
+	}
+	resB, err := AnalyzeStarXiu(StarXiuRequest{Name: req.NameB, Year: req.YearB, Month: req.MonthB, Day: req.DayB})
+	if err != nil {
+		return nil, fmt.Errorf("乙方生日无效：%v", err)
+	}
+
+	idxA := xiuIndex27(starXiuIdx28(req.YearA, req.MonthA, req.DayA))
+	idxB := xiuIndex27(starXiuIdx28(req.YearB, req.MonthB, req.DayB))
+	d := (idxB - idxA + 27) % 27
+
+	var relType, dist, roleDetail, headline, desc, advice string
+	score := 86
+
+	switch d {
+	case 0:
+		relType, dist = "命之星", "本命同频"
+		roleDetail = fmt.Sprintf("%s 与 %s 同属一宿 · 灵魂镜像", resA.Name, resB.Name)
+		score = 92
+		headline = "隔世照镜 · 灵魂高度同频"
+		desc = "二人内在频率与底层价值观极为相近，常常一拍即合、无需多言便懂彼此心思。"
+		advice = "同频虽甜，也要防两人同时倔强冷战，轮流先递台阶最稳。"
+	case 9, 18:
+		relType, dist = "业胎关系", "宿世羁绊"
+		if d == 9 {
+			roleDetail = fmt.Sprintf("%s 为「业」，%s 为「胎」", resA.Name, resB.Name)
+		} else {
+			roleDetail = fmt.Sprintf("%s 为「胎」，%s 为「业」", resA.Name, resB.Name)
+		}
+		score = 94
+		headline = "前世今生 · 难分难舍的深度绑定"
+		desc = "自带极强的宿命吸引与默契，初见便有似曾相识的熟悉感，适合长线同行与共同筑梦。"
+		advice = "少纠结谁付出多一点，把重心放在共同生活目标上，羁绊会化作极强福气。"
+	default:
+		// 距 0 的最短环距与分组
+		// 1,26(近) 10,17(中) 19,8(远) -> 荣亲
+		// 2,25(近) 11,16(中) 20,7(远) -> 友衰
+		// 3,24(近) 12,15(中) 21,6(远) -> 安坏
+		// 4,23(近) 13,14(中) 22,5(远) -> 危成
+		mod9 := d % 9
+		tier := d / 9 // 0: 1..8, 1: 10..17, 2: 19..26
+		isForward := mod9 <= 4
+		base := mod9
+		if !isForward {
+			base = 9 - mod9
+		}
+		// 距离判定
+		if (isForward && tier == 0) || (!isForward && tier == 2) {
+			dist = "近距离"
+		} else if tier == 1 {
+			dist = "中距离"
+		} else {
+			dist = "远距离"
+		}
+
+		switch base {
+		case 1:
+			relType = "荣亲关系"
+			if isForward {
+				roleDetail = fmt.Sprintf("%s 为「荣」星，%s 为「亲」星", resA.Name, resB.Name)
+			} else {
+				roleDetail = fmt.Sprintf("%s 为「亲」星，%s 为「荣」星", resA.Name, resB.Name)
+			}
+			score = 95
+			headline = "温润滋养 · 亲如一家的细水长流"
+			desc = "荣亲是宿曜中最舒适稳健的组合，彼此相处自带松弛感与包容力，越久越有家人般的依赖与默契。"
+			advice = "适当制造一点新鲜感与仪式感，避免日子过得太顺而少了热恋火花。"
+		case 2:
+			relType = "友衰关系"
+			if isForward {
+				roleDetail = fmt.Sprintf("%s 为「友」星，%s 为「衰」星", resA.Name, resB.Name)
+			} else {
+				roleDetail = fmt.Sprintf("%s 为「衰」星，%s 为「友」星", resA.Name, resB.Name)
+			}
+			score = 88
+			headline = "志趣相投 · 亦恋亦友的快乐搭子"
+			desc = "双方三观轻松合拍、聊天停不下来，一起玩乐或共事都很愉快，是最容易从朋友升温的组合。"
+			advice = "面对现实压力与金钱分工时多坦诚沟通，别只报喜不报忧。"
+		case 3:
+			relType = "安坏关系"
+			if isForward {
+				roleDetail = fmt.Sprintf("%s 为「安」星，%s 为「坏」星", resA.Name, resB.Name)
+			} else {
+				roleDetail = fmt.Sprintf("%s 为「坏」星，%s 为「安」星", resA.Name, resB.Name)
+			}
+			score = 84
+			headline = "致命吸引 · 强烈张力与双向成长"
+			desc = "宿曜中情感浓度极高的一对，坏星偏引导主导、安星偏包容承受，容易刻骨铭心、互相雕琢。"
+			advice = "坏星多给温柔与安全感，安星守住底线不委屈自己，张力就会变成顶配默契。"
+		case 4:
+			relType = "危成关系"
+			if isForward {
+				roleDetail = fmt.Sprintf("%s 为「危」星，%s 为「成」星", resA.Name, resB.Name)
+			} else {
+				roleDetail = fmt.Sprintf("%s 为「成」星，%s 为「危」星", resA.Name, resB.Name)
+			}
+			score = 90
+			headline = "价值互补 · 互相成就的势均力敌"
+			desc = "彼此在气质、资源或能力上天然互补，自带审美吸引与现实旺运属性，容易一起把生活越过越丰盛。"
+			advice = "少计较表面输赢，坦诚表达欣赏与需要，是最具夫妻/合伙双赢潜力的宿命局。"
+		}
+	}
+
+	ctx := fmt.Sprintf("【双人二十七宿关系】%s（%s） × %s（%s）｜关系：%s%s（%s）｜契合分：%d/100｜%s｜%s",
+		resA.Name, resA.Xiu.Name, resB.Name, resB.Xiu.Name, dist, relType, roleDetail, score, headline, desc)
+
+	return &XiuRelationResult{
+		PersonA:      resA,
+		PersonB:      resB,
+		RelationType: relType,
+		Distance:     dist,
+		RoleDetail:   roleDetail,
+		Score:        score,
+		Headline:     headline,
+		Desc:         desc,
+		Advice:       advice,
+		Context:      ctx,
 	}, nil
 }

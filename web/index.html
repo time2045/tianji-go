@@ -115,6 +115,15 @@
       <div class="invite-banner-text" id="invite-banner-text"></div>
     </section>
 
+    <!-- 「我的档案」跨模块一键自动填表胶囊栏 -->
+    <section id="profile-vault-bar" class="profile-vault-bar">
+      <div class="pv-left">
+        <span class="pv-label">✦ 我的档案</span>
+        <div id="pv-chips" class="pv-chips"></div>
+      </div>
+      <button type="button" id="btn-pv-add" class="btn-mini-export">+ 保存档案</button>
+    </section>
+
     <!-- 个人排盘表单 -->
     <section id="panel-personal" class="card form-card">
       <div class="card-corner tl"></div>
@@ -184,6 +193,57 @@
           <select id="p-hour"></select>
         </div>
 
+        <div class="field">
+          <label>出生地（真太阳时校准 · 选填）</label>
+          <select id="p-city">
+            <option value="">不校准（按北京时间）</option>
+            <option value="北京">北京</option>
+            <option value="上海">上海</option>
+            <option value="广州">广州</option>
+            <option value="深圳">深圳</option>
+            <option value="杭州">杭州</option>
+            <option value="南京">南京</option>
+            <option value="苏州">苏州</option>
+            <option value="成都">成都</option>
+            <option value="重庆">重庆</option>
+            <option value="武汉">武汉</option>
+            <option value="西安">西安</option>
+            <option value="长沙">长沙</option>
+            <option value="郑州">郑州</option>
+            <option value="天津">天津</option>
+            <option value="济南">济南</option>
+            <option value="青岛">青岛</option>
+            <option value="沈阳">沈阳</option>
+            <option value="哈尔滨">哈尔滨</option>
+            <option value="福州">福州</option>
+            <option value="厦门">厦门</option>
+            <option value="合肥">合肥</option>
+            <option value="南昌">南昌</option>
+            <option value="昆明">昆明</option>
+            <option value="贵阳">贵阳</option>
+            <option value="南宁">南宁</option>
+            <option value="海口">海口</option>
+            <option value="太原">太原</option>
+            <option value="石家庄">石家庄</option>
+            <option value="呼和浩特">呼和浩特</option>
+            <option value="兰州">兰州</option>
+            <option value="西宁">西宁</option>
+            <option value="拉萨">拉萨</option>
+            <option value="乌鲁木齐">乌鲁木齐</option>
+            <option value="香港">香港</option>
+            <option value="台北">台北</option>
+          </select>
+        </div>
+
+        <div class="field field-full">
+          <label>流年时间焦点</label>
+          <div class="pill-group" id="p-period-group">
+            <button type="button" class="pill active" data-value="今年流年">2026 今年流年</button>
+            <button type="button" class="pill" data-value="明年2027运势">2027 明年运势</button>
+            <button type="button" class="pill" data-value="本月流月简批">本月流月简批</button>
+          </div>
+        </div>
+
         <div class="field field-full">
           <label>重点关注</label>
           <div class="pill-group" id="p-focus-group">
@@ -216,9 +276,11 @@
         <label>当前关系</label>
         <div class="pill-group" id="h-relation-group">
           <button type="button" class="pill active" data-value="初识心动">初识心动</button>
+          <button type="button" class="pill" data-value="相亲初识">相亲初识</button>
           <button type="button" class="pill" data-value="暧昧升温">暧昧升温</button>
           <button type="button" class="pill" data-value="恋爱伴侣">恋爱伴侣</button>
           <button type="button" class="pill" data-value="长期夫妻">夫妻伴侣</button>
+          <button type="button" class="pill" data-value="前任复合">前任 / 复合</button>
           <button type="button" class="pill" data-value="挚友闺蜜">挚友闺蜜</button>
           <button type="button" class="pill" data-value="事业搭档">事业搭档</button>
         </div>
@@ -324,6 +386,16 @@
         </div>
 
         <div class="field field-full c-only-personal">
+          <label>查看周期</label>
+          <div class="pill-group" id="c-period-group">
+            <button type="button" class="pill active" data-value="今日运势">今日运势</button>
+            <button type="button" class="pill" data-value="本周运势">本周运势</button>
+            <button type="button" class="pill" data-value="本月运势">本月运势</button>
+            <button type="button" class="pill" data-value="年度运势">年度运势</button>
+          </div>
+        </div>
+
+        <div class="field field-full c-only-personal">
           <label>最想重点解读</label>
           <div class="pill-group" id="c-focus-group">
             <button type="button" class="pill active" data-value="综合性格">性格反差全析</button>
@@ -412,8 +484,10 @@
           <label>你们当前的关系</label>
           <div class="pill-group" id="c-rel-group">
             <button type="button" class="pill active" data-value="暧昧心动">暧昧心动</button>
+            <button type="button" class="pill" data-value="相亲初识">相亲初识</button>
             <button type="button" class="pill" data-value="恋爱伴侣">恋爱伴侣</button>
             <button type="button" class="pill" data-value="长期夫妻">夫妻伴侣</button>
+            <button type="button" class="pill" data-value="前任复合">前任 / 复合</button>
             <button type="button" class="pill" data-value="挚友搭档">挚友 / 搭档</button>
           </div>
         </div>
@@ -436,6 +510,24 @@
       <div class="card-corner br"></div>
 
       <div class="form-grid">
+        <div class="field">
+          <label>牌阵模式</label>
+          <div class="segmented" data-group="t-mode">
+            <button type="button" class="seg-btn active" data-value="spread">三张时间之流</button>
+            <button type="button" class="seg-btn" data-value="daily">单张每日指引</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>时间范围</label>
+          <div class="pill-group" id="t-tf-group">
+            <button type="button" class="pill active" data-value="近1个月">近1个月</button>
+            <button type="button" class="pill" data-value="近1周">近1周</button>
+            <button type="button" class="pill" data-value="近3个月">近3个月</button>
+            <button type="button" class="pill" data-value="半年内">半年内</button>
+          </div>
+        </div>
+
         <div class="field field-full">
           <label>占卜主题</label>
           <div class="pill-group" id="t-cat-group">
@@ -457,7 +549,7 @@
         </div>
 
         <div class="field field-full">
-          <label>点选 3 张牌（<strong id="t-picked-count" style="color:var(--gold-bright)">0</strong> / 3）</label>
+          <label id="t-pick-label">点选 3 张牌（<strong id="t-picked-count" style="color:var(--gold-bright)">0</strong> / 3）</label>
           <div class="tarot-pick-stage" id="tarot-pick-stage">
             <button type="button" class="tarot-back-card" data-idx="0"><span class="tb-inner"><span class="tb-front">☾</span><span class="tb-flipped">✦</span></span></button>
             <button type="button" class="tarot-back-card" data-idx="1"><span class="tb-inner"><span class="tb-front">☾</span><span class="tb-flipped">✦</span></span></button>
@@ -599,6 +691,16 @@
 
       <div class="form-grid">
         <div class="field field-full">
+          <label>所求方向</label>
+          <div class="quick-questions" id="ans-quick-tags" style="margin-bottom:0;">
+            <button type="button" class="quick-q" data-ans="这段感情我该主动还是顺其自然？">求姻缘</button>
+            <button type="button" class="quick-q" data-ans="近期这个求财或合作机会值得冲吗？">求财运</button>
+            <button type="button" class="quick-q" data-ans="接下来的考试或学业冲刺能顺利上岸吗？">求学业</button>
+            <button type="button" class="quick-q" data-ans="眼下这个两难选择我该迈出新一步吗？">决断取舍</button>
+            <button type="button" class="quick-q" data-ans="近期出行与生活节奏有什么需要留意的？">求平安</button>
+          </div>
+        </div>
+        <div class="field field-full">
           <label>心中所问</label>
           <input type="text" id="ans-question" placeholder="默念或输入纠结的问题" maxlength="100" />
         </div>
@@ -661,6 +763,7 @@
           </div>
         </div>
         <div class="ritual-caption" id="bb-ritual-tip">零输入秒开今日专属好运盲盒，每日打卡接好运</div>
+        <div class="bb-streak-badge" id="bb-streak-badge">✦ 今日打卡接好运 · 连续 7 天解锁「鎏金大吉」限定签框</div>
       </div>
 
       <button type="button" id="btn-blindbox-submit" class="btn-primary">
@@ -704,6 +807,7 @@
             <button type="button" class="pill" data-value="温暖甜蜜">温暖甜蜜</button>
             <button type="button" class="pill" data-value="怀念怅然">怀念怅然</button>
             <button type="button" class="pill" data-value="奇幻诡异">奇幻诡异</button>
+            <button type="button" class="pill" data-value="反复梦到">反复梦到</button>
           </div>
         </div>
 
@@ -744,6 +848,24 @@
       <div class="card-corner br"></div>
 
       <div class="form-grid">
+        <div class="field">
+          <label>测算模式</label>
+          <div class="segmented" data-group="num-mode">
+            <button type="button" class="seg-btn active" data-value="single">单号测吉凶</button>
+            <button type="button" class="seg-btn" data-value="compare">多号 PK 选优</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>喜用五行（选填 · 缺什么补什么）</label>
+          <div class="pill-group" id="num-wish-group">
+            <button type="button" class="pill active" data-value="">不限</button>
+            <button type="button" class="pill" data-value="木">喜木</button>
+            <button type="button" class="pill" data-value="火">喜火</button>
+            <button type="button" class="pill" data-value="土">喜土</button>
+            <button type="button" class="pill" data-value="金">喜金</button>
+            <button type="button" class="pill" data-value="水">喜水</button>
+          </div>
+        </div>
         <div class="field field-full">
           <label>号码类别</label>
           <div class="pill-group" id="num-cat-group">
@@ -753,9 +875,18 @@
             <button type="button" class="pill" data-value="lucky">幸运数字</button>
           </div>
         </div>
-        <div class="field field-full">
+        <div class="field field-full" id="num-single-wrap">
           <label>号码 <span class="req-star" title="必填" aria-hidden="true"></span></label>
           <input type="text" id="num-value" placeholder="如：13813681988 / 京A88888 / 888666" maxlength="24" />
+        </div>
+        <div class="field field-full hidden" id="num-cmp-wrap">
+          <label>输入 2~4 个候选号码横向对比 <span class="req-star" title="必填" aria-hidden="true"></span></label>
+          <div class="num-cmp-grid">
+            <input type="text" id="num-cmp-1" placeholder="候选号码 1（必填）" maxlength="24" />
+            <input type="text" id="num-cmp-2" placeholder="候选号码 2（必填）" maxlength="24" />
+            <input type="text" id="num-cmp-3" placeholder="候选号码 3（选填）" maxlength="24" />
+            <input type="text" id="num-cmp-4" placeholder="候选号码 4（选填）" maxlength="24" />
+          </div>
         </div>
       </div>
 
@@ -798,10 +929,11 @@
           <input type="text" id="ns-name" placeholder="输入 2~6 字姓名或网名" maxlength="8" />
         </div>
         <div class="field">
-          <label>性别</label>
+          <label>性别 / 气质</label>
           <div class="segmented" data-group="ns-gender">
-            <button type="button" class="seg-btn active" data-value="female">女</button>
-            <button type="button" class="seg-btn" data-value="male">男</button>
+            <button type="button" class="seg-btn active" data-value="female">女名</button>
+            <button type="button" class="seg-btn" data-value="male">男名</button>
+            <button type="button" class="seg-btn" data-value="neutral">中性/网名</button>
           </div>
         </div>
       </div>
@@ -845,7 +977,7 @@
           <input type="text" id="nm-a" placeholder="本人姓名" maxlength="8" />
         </div>
         <div class="field">
-          <label>第二位姓名 <span class="req-star" title="必填" aria-hidden="true"></span></label>
+          <label>第二位姓名 <span class="req-star" title="必填" aria-hidden="true"></span> <button type="button" id="btn-nm-random" class="btn-link" style="margin-left:6px;">✦ 随机历史名人</button></label>
           <input type="text" id="nm-b" placeholder="对方姓名" maxlength="8" />
         </div>
         <div class="field field-full">
@@ -877,6 +1009,7 @@
           </div>
         </div>
         <div class="bb-grid" id="nm-res-grid"></div>
+        <div class="nm-fun-meters" id="nm-fun-meters"></div>
         <div class="daily-quote" id="nm-res-advice"></div>
         <div class="fun-result-actions">
           <button type="button" id="btn-nm-ai" class="btn-send">✦ 请大师深解</button>
@@ -893,8 +1026,15 @@
       <div class="card-corner br"></div>
 
       <div class="form-grid">
+        <div class="field field-full">
+          <label>推演模式</label>
+          <div class="segmented" data-group="xiu-mode">
+            <button type="button" class="seg-btn active" data-value="single">单人 · 本命星宿</button>
+            <button type="button" class="seg-btn" data-value="relation">双人 · 星宿关系（荣亲/安坏/危成/业胎）</button>
+          </div>
+        </div>
         <div class="field">
-          <label>姓名 <span class="req-star" title="必填" aria-hidden="true"></span></label>
+          <label id="xiu-a-label">姓名 <span class="req-star" title="必填" aria-hidden="true"></span></label>
           <input type="text" id="xiu-name" placeholder="请输入姓名" maxlength="16" />
         </div>
         <div class="field">
@@ -903,6 +1043,18 @@
             <select id="xiu-year"></select>
             <select id="xiu-month"></select>
             <select id="xiu-day"></select>
+          </div>
+        </div>
+        <div class="field xiu-only-rel hidden">
+          <label>TA 的姓名 <span class="req-star" title="必填" aria-hidden="true"></span></label>
+          <input type="text" id="xiu-b-name" placeholder="输入对方姓名" maxlength="16" />
+        </div>
+        <div class="field xiu-only-rel hidden">
+          <label>TA 的公历生日</label>
+          <div class="date-row">
+            <select id="xiu-b-year"></select>
+            <select id="xiu-b-month"></select>
+            <select id="xiu-b-day"></select>
           </div>
         </div>
       </div>
@@ -1160,18 +1312,25 @@ LLM_MODEL=deepseek-chat</pre>
 
         <div class="naming-controls">
           <div class="pill-group" id="naming-mode-group">
-            <button type="button" class="pill active" data-value="recommend_alias">推荐旺运艺名/网名</button>
-            <button type="button" class="pill" data-value="recommend_real">推荐正式佳名</button>
+            <button type="button" class="pill active" data-value="recommend_alias">旺运艺名/网名</button>
+            <button type="button" class="pill" data-value="recommend_real">正式起名/改名</button>
+            <button type="button" class="pill" data-value="recommend_brand">店铺/品牌起名</button>
             <button type="button" class="pill" data-value="analyze">测评当前姓名</button>
           </div>
           <div class="naming-row">
-            <input type="text" id="naming-surname" placeholder="姓氏（选填）" maxlength="4" />
-            <select id="naming-style">
-              <option value="古风雅致">古风雅致</option>
-              <option value="诗经楚辞">诗经楚辞</option>
-              <option value="现代简约">现代简约</option>
-              <option value="飒爽大气">飒爽大气</option>
+            <input type="text" id="naming-surname" placeholder="姓氏或行业（选填）" maxlength="8" />
+            <select id="naming-char-count">
+              <option value="double">双字名</option>
+              <option value="single">单字名</option>
+              <option value="">不限字数</option>
             </select>
+            <select id="naming-style">
+              <option value="诗经楚辞">诗经楚辞</option>
+              <option value="简约大气">简约大气</option>
+              <option value="现代洋气">现代洋气</option>
+              <option value="国潮仙气">国潮仙气</option>
+            </select>
+            <input type="text" id="naming-avoid" placeholder="禁用/避讳字（选填）" maxlength="10" />
             <button type="button" id="btn-run-naming" class="btn-send">大师赐名</button>
           </div>
         </div>
@@ -1244,6 +1403,52 @@ LLM_MODEL=deepseek-chat</pre>
             <span>下载高清图片 PNG</span>
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 「我的档案」保存常用人弹窗（最多存 3 个，点击一键自动回填各面板） -->
+  <div id="pv-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="pv-backdrop"></div>
+    <div class="modal-content" style="max-width:460px;">
+      <div class="modal-head">
+        <h3>✦ 保存常用档案（本地加密存储）</h3>
+        <button type="button" id="btn-pv-close" class="btn-close" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body" style="padding:18px;">
+        <div class="form-grid" style="gap:12px;">
+          <div class="field">
+            <label>档案称呼 <span class="req-star" aria-hidden="true"></span></label>
+            <input type="text" id="pv-name" placeholder="如：自己 / 伴侣姓名" maxlength="14" />
+          </div>
+          <div class="field">
+            <label>性别</label>
+            <div class="segmented small" data-group="pv-gender">
+              <button type="button" class="seg-btn active" data-value="female">女</button>
+              <button type="button" class="seg-btn" data-value="male">男</button>
+            </div>
+          </div>
+          <div class="field field-full">
+            <label>公历生日与时辰</label>
+            <div class="date-row">
+              <select id="pv-year"></select>
+              <select id="pv-month"></select>
+              <select id="pv-day"></select>
+              <select id="pv-hour"></select>
+            </div>
+          </div>
+          <div class="field">
+            <label>常用城市（选填）</label>
+            <input type="text" id="pv-city" placeholder="如：成都 / 上海" maxlength="10" />
+          </div>
+          <div class="field">
+            <label>手机号（选填）</label>
+            <input type="text" id="pv-phone" placeholder="用于一键测号码" maxlength="16" />
+          </div>
+        </div>
+        <button type="button" id="btn-pv-save" class="btn-primary" style="margin-top:16px;">
+          <span>保存档案（点击标签即可一键填表）</span>
+        </button>
       </div>
     </div>
   </div>

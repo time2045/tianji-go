@@ -208,6 +208,27 @@ func Calculate(req ChartRequest) (*ChartResult, error) {
 		return nil, fmt.Errorf("公历日期 %d-%02d-%02d 不存在", sYear, sMonth, sDay)
 	}
 
+	// 可选：按出生地城市经度校正真太阳时（基准东经 120°）
+	trueSolarNote := ""
+	cityKey := strings.TrimSpace(req.City)
+	if cityKey != "" && !unknownHour {
+		if lng, ok := lookupCityLongitude(cityKey); ok {
+			offsetMin := int(math.Round((lng - 120.0) * 4.0))
+			if offsetMin != 0 {
+				birthTime = birthTime.Add(time.Duration(offsetMin) * time.Minute)
+				sYear, sMonth, sDay = birthTime.Year(), int(birthTime.Month()), birthTime.Day()
+				calcHour = birthTime.Hour()
+				sign := "+"
+				if offsetMin < 0 {
+					sign = ""
+				}
+				trueSolarNote = fmt.Sprintf("%s（东经%.1f°）真太阳时 %s%d 分钟 → %02d:%02d", cityKey, lng, sign, offsetMin, birthTime.Hour(), birthTime.Minute())
+			} else {
+				trueSolarNote = fmt.Sprintf("%s（东经%.1f°）与北京时间一致", cityKey, lng)
+			}
+		}
+	}
+
 	lYear, lMonth, lDay, lLeap := SolarToLunar(sYear, sMonth, sDay)
 
 	// 1. 年柱（以立春精确时刻为界）
@@ -564,7 +585,36 @@ func Calculate(req ChartRequest) (*ChartResult, error) {
 		DaYun:          daYun,
 		CurrentYearGZ:  currentYearGZ,
 		PoemTag:        fmt.Sprintf("%s%s · %s", pillars[2].GanZhi, pillars[2].NaYin, strength),
+		TrueSolarNote:  trueSolarNote,
+		TargetPeriod:   strings.TrimSpace(req.TargetPeriod),
 	}, nil
+}
+
+// 全国主要城市东经表（用于真太阳时换算，每差 1° 经度相差 4 分钟）
+var cityLongitude = map[string]float64{
+	"北京": 116.4, "上海": 121.5, "天津": 117.2, "重庆": 106.5,
+	"广州": 113.3, "深圳": 114.1, "杭州": 120.2, "南京": 118.8,
+	"苏州": 120.6, "成都": 104.1, "武汉": 114.3, "西安": 108.9,
+	"长沙": 112.9, "郑州": 113.6, "济南": 117.0, "青岛": 120.4,
+	"沈阳": 123.4, "大连": 121.6, "长春": 125.3, "哈尔滨": 126.6,
+	"福州": 119.3, "厦门": 118.1, "合肥": 117.2, "南昌": 115.9,
+	"昆明": 102.7, "贵阳": 106.7, "南宁": 108.4, "海口": 110.3,
+	"太原": 112.5, "石家庄": 114.5, "呼和浩特": 111.7, "兰州": 103.8,
+	"银川": 106.3, "西宁": 101.8, "拉萨": 91.1, "乌鲁木齐": 87.6,
+	"香港": 114.2, "澳门": 113.5, "台北": 121.5,
+}
+
+func lookupCityLongitude(city string) (float64, bool) {
+	city = strings.TrimSuffix(strings.TrimSpace(city), "市")
+	if v, ok := cityLongitude[city]; ok {
+		return v, true
+	}
+	for k, v := range cityLongitude {
+		if strings.Contains(city, k) {
+			return v, true
+		}
+	}
+	return 0, false
 }
 
 func elemIndex(e string) int {
