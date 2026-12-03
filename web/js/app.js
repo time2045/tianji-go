@@ -178,34 +178,42 @@
     const dSel = $(`${prefix}-day`);
     const hSel = $(`${prefix}-hour`);
 
-    for (let y = 2026; y >= 1940; y--) {
-      const opt = document.createElement('option');
-      opt.value = y;
-      opt.textContent = `${y}年`;
-      if (y === defYear) opt.selected = true;
-      ySel.appendChild(opt);
+    if (ySel) {
+      for (let y = 2026; y >= 1940; y--) {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.textContent = `${y}年`;
+        if (y === defYear) opt.selected = true;
+        ySel.appendChild(opt);
+      }
     }
-    for (let m = 1; m <= 12; m++) {
-      const opt = document.createElement('option');
-      opt.value = m;
-      opt.textContent = `${m}月`;
-      if (m === defMonth) opt.selected = true;
-      mSel.appendChild(opt);
+    if (mSel) {
+      for (let m = 1; m <= 12; m++) {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = `${m}月`;
+        if (m === defMonth) opt.selected = true;
+        mSel.appendChild(opt);
+      }
     }
-    for (let d = 1; d <= 31; d++) {
-      const opt = document.createElement('option');
-      opt.value = d;
-      opt.textContent = `${d}日`;
-      if (d === defDay) opt.selected = true;
-      dSel.appendChild(opt);
+    if (dSel) {
+      for (let d = 1; d <= 31; d++) {
+        const opt = document.createElement('option');
+        opt.value = d;
+        opt.textContent = `${d}日`;
+        if (d === defDay) opt.selected = true;
+        dSel.appendChild(opt);
+      }
     }
-    HOURS.forEach((h) => {
-      const opt = document.createElement('option');
-      opt.value = h.val;
-      opt.textContent = h.label;
-      if (h.val === defHour) opt.selected = true;
-      hSel.appendChild(opt);
-    });
+    if (hSel) {
+      HOURS.forEach((h) => {
+        const opt = document.createElement('option');
+        opt.value = h.val;
+        opt.textContent = h.label;
+        if (h.val === defHour) opt.selected = true;
+        hSel.appendChild(opt);
+      });
+    }
   }
 
   function setGroupValue(groupName, val) {
