@@ -562,7 +562,7 @@
             document.querySelectorAll('.c-only-personal').forEach((el) => el.classList.toggle('hidden', isMatch));
             document.querySelectorAll('.c-only-match').forEach((el) => el.classList.toggle('hidden', !isMatch));
           }
-          if (groupName === 't-mode') {
+          if (group.dataset.group === 't-mode') {
             const isDaily = btn.dataset.value === 'daily';
             resetTarotPickStage();
             const need = isDaily ? 1 : 3;
@@ -571,14 +571,14 @@
             const submitSpan = $('btn-tarot-submit').querySelector('span:last-child');
             if (submitSpan) submitSpan.textContent = isDaily ? '洗牌起阵 · 抽取今日单张指引牌' : '洗牌起阵 · 一键抽取三张塔罗牌';
           }
-          if (groupName === 'num-mode') {
+          if (group.dataset.group === 'num-mode') {
             const isCmp = btn.dataset.value === 'compare';
             $('num-single-wrap').classList.toggle('hidden', isCmp);
             $('num-cmp-wrap').classList.toggle('hidden', !isCmp);
             const submitSpan = $('btn-number-submit').querySelector('span:last-child');
             if (submitSpan) submitSpan.textContent = isCmp ? '◈ 一键 PK 选出最佳号码' : '◈ 立即测算号码吉凶';
           }
-          if (groupName === 'xiu-mode') {
+          if (group.dataset.group === 'xiu-mode') {
             const isRel = btn.dataset.value === 'relation';
             document.querySelectorAll('.xiu-only-rel').forEach((el) => el.classList.toggle('hidden', !isRel));
             const aLbl = $('xiu-a-label');
