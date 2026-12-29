@@ -17,7 +17,15 @@ import (
 	"fortune-master/web"
 )
 
+// Version 编译时通过 -ldflags "-X main.Version=v1.0.0" 注入
+var Version = "dev"
+
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "-v" || os.Args[1] == "--version") {
+		fmt.Printf("tianji-go %s\n", Version)
+		return
+	}
+
 	cfg := config.Load()
 
 	st, err := store.Open(cfg.DatabaseURL, cfg.DBPath)
@@ -36,7 +44,7 @@ func main() {
 	}
 
 	fmt.Println("================================================")
-	fmt.Println("  观星阁 · 五行算命大师 Web 服务已启动")
+	fmt.Printf("  观星阁 · 五行算命大师 Web 服务已启动 (%s)\n", Version)
 	fmt.Printf("  前台地址: http://localhost:%s\n", cfg.Port)
 	fmt.Printf("  管理后台: http://localhost:%s/admin\n", cfg.Port)
 	fmt.Printf("  存储引擎: %s\n", st.DriverLabel())

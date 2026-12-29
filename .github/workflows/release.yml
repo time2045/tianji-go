@@ -1,0 +1,141 @@
+name: Auto Release Binaries
+
+on:
+  push:
+    branches: [ "main" ]
+    paths-ignore:
+      - 'README.md'
+      - 'README_EN.md'
+      - 'LICENSE'
+      - 'docs/**'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: '版本号递增类型 (patch: v1.0.x | minor: v1.x.0 | major: vx.0.0)'
+        required: true
+        default: 'patch'
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+
+      - name: Run Go Vet & Unit Tests
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Calculate Next SemVer Tag
+        id: ver
+        run: |
+          git fetch --tags --force
+          LATEST_TAG=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+          BUMP="${{ github.event.inputs.bump || 'patch' }}"
+
+          if [ -z "$LATEST_TAG" ]; then
+            NEXT_TAG="v1.0.0"
+          else
+            VER="${LATEST_TAG#v}"
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$VER"
+            case "$BUMP" in
+              major)
+                MAJOR=$((MAJOR + 1))
+                MINOR=0
+                PATCH=0
+                ;;
+              minor)
+                MINOR=$((MINOR + 1))
+                PATCH=0
+                ;;
+              *)
+                PATCH=$((PATCH + 1))
+                ;;
+            esac
+            NEXT_TAG="v${MAJOR}.${MINOR}.${PATCH}"
+          fi
+
+          echo "latest=${LATEST_TAG:-none}" >> "$GITHUB_OUTPUT"
+          echo "tag=${NEXT_TAG}" >> "$GITHUB_OUTPUT"
+          echo "Next release tag: ${NEXT_TAG} (previous: ${LATEST_TAG:-none}, bump: ${BUMP})"
+
+      - name: Build Cross-Platform Zero-CGO Binaries
+        env:
+          VERSION: ${{ steps.ver.outputs.tag }}
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p dist
+          TARGETS=(
+            "linux amd64"
+            "linux arm64"
+            "windows amd64"
+            "darwin amd64"
+            "darwin arm64"
+          )
+
+          for target in "${TARGETS[@]}"; do
+            read -r GOOS GOARCH <<< "$target"
+            EXT=""
+            if [ "$GOOS" = "windows" ]; then
+              EXT=".exe"
+            fi
+
+            STAGE="dist/stage_${GOOS}_${GOARCH}"
+            BIN_NAME="tianji-go${EXT}"
+            mkdir -p "$STAGE"
+
+            echo "Building ${GOOS}/${GOARCH} (${VERSION})..."
+            GOOS="$GOOS" GOARCH="$GOARCH" go build \
+              -trimpath \
+              -ldflags "-s -w -X main.Version=${VERSION}" \
+              -o "${STAGE}/${BIN_NAME}" \
+              ./cmd/server
+
+            cp .env.example LICENSE README.md "$STAGE/"
+
+            ARCHIVE_BASE="tianji-go_${VERSION}_${GOOS}_${GOARCH}"
+            if [ "$GOOS" = "windows" ]; then
+              (cd "$STAGE" && zip -q -r "../${ARCHIVE_BASE}.zip" .)
+            else
+              tar -C "$STAGE" -czf "dist/${ARCHIVE_BASE}.tar.gz" .
+            fi
+            rm -rf "$STAGE"
+          done
+
+          (cd dist && sha256sum tianji-go_* > SHA256SUMS.txt)
+          ls -lh dist/
+
+      - name: Create Tag & GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Release $TAG"
+          git push origin "$TAG"
+
+          gh release create "$TAG" dist/* \
+            --title "Tianji-Go $TAG" \
+            --generate-notes
