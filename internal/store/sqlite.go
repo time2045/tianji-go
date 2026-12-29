@@ -572,3 +572,17 @@ func ParseBrowser(ua string) string {
 	}
 	return browser + " · " + osName
 }
+
+
+// GetRecordReply 按记录 ID 查询已落库的 AI 解读文本与状态（用于移动端 SSE 断线后无损续读）
+func (s *Store) GetRecordReply(id int64) (string, string, error) {
+	if s == nil || s.db == nil || id <= 0 {
+		return "", "", fmt.Errorf("invalid record id")
+	}
+	var reply, status string
+	err := s.db.QueryRow(s.rebind(`SELECT COALESCE(ai_reply,''), COALESCE(ai_status,'') FROM records WHERE id = ?`), id).Scan(&reply, &status)
+	if err != nil {
+		return "", "", err
+	}
+	return reply, status, nil
+}

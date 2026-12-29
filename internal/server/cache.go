@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"sync"
@@ -16,19 +17,25 @@ type cacheEntry struct {
 	expireAt  time.Time
 }
 
-// aiResultCache 极简内存短时缓存（防相同命盘重复扣费，仅用于八字/合盘/星座确定性排盘）
+type flightWait struct {
+	done chan struct{}
+}
+
+// aiResultCache 极简内存短时缓存 + 并发 singleflight 合并（防相同命盘重复扣费）
 type aiResultCache struct {
-	mu      sync.RWMutex
-	maxSize int
-	ttl     time.Duration
-	items   map[string]cacheEntry
+	mu       sync.RWMutex
+	maxSize  int
+	ttl      time.Duration
+	items    map[string]cacheEntry
+	inflight map[string]*flightWait
 }
 
 func newAIResultCache(maxSize int, ttl time.Duration) *aiResultCache {
 	return &aiResultCache{
-		maxSize: maxSize,
-		ttl:     ttl,
-		items:   make(map[string]cacheEntry, maxSize),
+		maxSize:  maxSize,
+		ttl:      ttl,
+		items:    make(map[string]cacheEntry, maxSize),
+		inflight: make(map[string]*flightWait),
 	}
 }
 
@@ -57,6 +64,37 @@ func (c *aiResultCache) Get(key string) (string, string, bool) {
 	return e.reply, e.model, true
 }
 
+// AcquireFlight 尝试获取该 key 的推演执行权：
+// - 若当前无并发推演，返回 (releaseFn, true)，调用方推演结束后必须 defer releaseFn()；
+// - 若已有相同命盘正在推演中，则阻塞等待对方完成（或 ctx 取消），返回 (nil, false)，随后调用方再查 Get(key) 即可复用结果。
+func (c *aiResultCache) AcquireFlight(ctx context.Context, key string) (func(), bool) {
+	if c == nil || key == "" {
+		return func() {}, true
+	}
+	c.mu.Lock()
+	if w, running := c.inflight[key]; running {
+		c.mu.Unlock()
+		select {
+		case <-w.done:
+		case <-ctx.Done():
+		}
+		return nil, false
+	}
+	w := &flightWait{done: make(chan struct{})}
+	c.inflight[key] = w
+	c.mu.Unlock()
+
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			c.mu.Lock()
+			delete(c.inflight, key)
+			c.mu.Unlock()
+			close(w.done)
+		})
+	}, true
+}
+
 func (c *aiResultCache) Set(key, reply, model string) {
 	if c == nil || key == "" || reply == "" {
 		return
@@ -66,7 +104,6 @@ func (c *aiResultCache) Set(key, reply, model string) {
 	defer c.mu.Unlock()
 
 	if len(c.items) >= c.maxSize {
-		// 先清过期项，若仍满则淘汰最旧一条
 		var oldestKey string
 		var oldestTime time.Time
 		for k, v := range c.items {
